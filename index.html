@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Auravia — GMAO Biomédicale</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <header class="topbar">
+    <h1>Auravia</h1>
+    <p>Suivi biomédical des équipements et interventions</p>
+  </header>
+
+  <main class="container">
+    <section class="card">
+      <h2>Ajouter un équipement</h2>
+      <form id="equipement-form">
+        <div class="field">
+          <label for="code-inventaire">Code inventaire</label>
+          <input id="code-inventaire" type="text" placeholder="Ex. EQ-REA-01" required />
+        </div>
+
+        <div class="field">
+          <label for="designation">Désignation</label>
+          <input id="designation" type="text" placeholder="Ex. Moniteur multiparamétrique" required />
+        </div>
+
+        <div class="field">
+          <label for="marque-modele">Marque / Modèle</label>
+          <input id="marque-modele" type="text" placeholder="Ex. Nihon Kohden Vismo" required />
+        </div>
+
+        <div class="field">
+          <label for="service-nom">Service hospitalier</label>
+          <input id="service-nom" type="text" placeholder="Ex. Réanimation" required />
+        </div>
+
+        <div class="field">
+          <label for="criticite">Criticité</label>
+          <select id="criticite">
+            <option value="ELEVEE">Élevée</option>
+            <option value="MOYENNE" selected>Moyenne</option>
+            <option value="FAIBLE">Faible</option>
+          </select>
+        </div>
+
+        <button type="submit">Enregistrer dans Auravia</button>
+      </form>
+    </section>
+
+    <section class="card">
+      <h2>Parc d'équipements (<span id="count">0</span>)</h2>
+      <p id="status-msg" class="item-meta" style="margin-bottom: 10px;"></p>
+      <ul id="equipement-list" class="list"></ul>
+    </section>
+  </main>
+
+  <script type="module" src="app.js"></script>
+</body>
+</html>
