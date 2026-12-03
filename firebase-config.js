@@ -1,17 +1,15 @@
-import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
-import { getAuth } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
-import { getFirestore } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+import { initializeApp } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js";
+import { getFirestore } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
 
 const firebaseConfig = {
-  apiKey: "AIzaSyAAXkmAPph34w-wbpXozrgDGyjkBDpqo0s",
-  authDomain: "auravia-a2182.firebaseapp.com",
-  projectId: "auravia-a2182",
-  storageBucket: "auravia-a2182.firebasestorage.app",
-  messagingSenderId: "174226529213",
-  appId: "1:174226529213:web:066ac9d0d9039c4a95d0d4",
-  measurementId: "G-P16ENPWSKK"
+  apiKey: "AIzaSyBaI0ASaMa_8Y_bwJkXlhwz-gHqjjNptsY",
+  authDomain: "auravia-eb60e.firebaseapp.com",
+  projectId: "auravia-eb60e",
+  storageBucket: "auravia-eb60e.firebasestorage.app",
+  messagingSenderId: "815502055849",
+  appId: "1:815502055849:web:28015f76223827e80a8cb8",
+  measurementId: "G-V38WMEKKSC"
 };
 
-const app = initializeApp(firebaseConfig);
-export const auth = getAuth(app);
+export const app = initializeApp(firebaseConfig);
 export const db = getFirestore(app);

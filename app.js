@@ -1,12 +1,12 @@
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js";
 import {
-  getFirestore,
   collection,
   addDoc,
   updateDoc,
   doc,
   onSnapshot
 } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
+import { db } from "./firebase-config.js";
 
 const firebaseConfig = {
   apiKey: "AIzaSyBaI0ASaMa_8Y_bwJkXlhwz-gHqjjNptsY",
@@ -285,8 +285,8 @@ onSnapshot(otRef, (snapshot) => {
       });
 
       if (ot.equipementId) {
-        await updateDoc(doc(db, "equipements", ot.id === undefined ? "" : ot.equipementId), {
-          statut: "OPERATIONNEL"
+        await updateDoc(doc(db, "equipements", ot.equipementId), {
+            statut: "OPERATIONNEL"
         });
       }
     });
