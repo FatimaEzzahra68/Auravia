@@ -170,4 +170,71 @@ button:hover {
 
 .btn-secondary:hover {
   background: #dcd6f7;
+}html, body {
+  overflow-x: hidden;
+}
+
+button, .tab-btn {
+  touch-action: manipulation;
+}
+
+.task-box {
+  margin-top: 10px;
+  padding-top: 10px;
+  border-top: 1px dashed #dcd8ce;
+  display: grid;
+  gap: 6px;
+}
+
+.task-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 0.88rem;
+  background: #ffffff;
+  border: 1px solid #ece9e1;
+  border-radius: 6px;
+  padding: 6px 10px;
+}
+
+.task-label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  cursor: pointer;
+}
+
+.task-label input[type="checkbox"] {
+  width: 16px;
+  height: 16px;
+  cursor: pointer;
+}
+
+.task-done {
+  text-decoration: line-through;
+  color: #77746b;
+}
+
+.task-add-form {
+  display: flex;
+  gap: 8px;
+  margin-top: 6px;
+}
+
+.task-add-form input {
+  flex: 1;
+  padding: 7px 10px;
+  font-size: 0.86rem;
+}
+
+.btn-small {
+  margin-top: 0;
+  padding: 7px 10px;
+  font-size: 0.8rem;
+}
+
+.btn-danger-soft {
+  background: #fde8e8;
+  color: #9b1c1c;
 }

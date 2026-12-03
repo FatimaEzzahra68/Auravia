@@ -246,7 +246,7 @@ demandeForm.addEventListener("submit", async (e) => {
   demandeForm.reset();
 });
 
-// 4. Ordres de travail -> clôture et remise opérationnelle
+// 4. Ordres de travail -> checklist TacheMaintenance, clôture et remise opérationnelle
 onSnapshot(otRef, (snapshot) => {
   const ots = snapshot.docs.map((d) => ({ id: d.id, ...d.data() }));
   otList.innerHTML = "";
@@ -254,29 +254,136 @@ onSnapshot(otRef, (snapshot) => {
 
   ots.forEach((ot) => {
     const estCloture = ot.statut === "CLOTURE";
+    const taches = Array.isArray(ot.taches) ? ot.taches : [];
+    const nbRealisees = taches.filter((t) => t.realisee).length;
+
+    const tachesHtml = taches
+      .map(
+        (t) => `
+        <div class="task-row">
+          <label class="task-label">
+            <input type="checkbox" data-toggle-task="${ot.id}::${t.id}" ${t.realisee ? "checked" : ""} ${estCloture ? "disabled" : ""} />
+            <span class="${t.realisee ? "task-done" : ""}">${t.libelle}</span>
+          </label>
+          ${
+            !estCloture
+              ? `<button type="button" class="btn-small btn-danger-soft" data-del-task="${ot.id}::${t.id}">Suppr.</button>`
+              : ""
+          }
+        </div>
+      `
+      )
+      .join("");
+
     const li = document.createElement("li");
     li.className = "item";
+    li.style.flexDirection = "column";
+    li.style.alignItems = "stretch";
     li.innerHTML = `
-      <div>
-        <strong>${ot.numeroOT}</strong> (${ot.type}) — ${ot.equipementLabel || ""}
-        <div class="item-meta">Objet : ${ot.titre} | Statut : ${ot.statut}</div>
-        ${ot.compteRendu ? `<div class="item-meta">Compte rendu : ${ot.compteRendu}</div>` : ""}
+      <div style="display:flex; justify-content:space-between; align-items:flex-start; gap:10px;">
+        <div>
+          <strong>${ot.numeroOT}</strong> (${ot.type}) — ${ot.equipementLabel || ""}
+          <div class="item-meta">Objet : ${ot.titre} | Statut : ${ot.statut} | Checklist : ${nbRealisees}/${taches.length}</div>
+          ${ot.compteRendu ? `<div class="item-meta">Compte rendu : ${ot.compteRendu}</div>` : ""}
+        </div>
+        <span class="badge ${estCloture ? "ok" : ""}">${ot.statut}</span>
+      </div>
+
+      <div class="task-box">
+        <div class="item-meta"><strong>Tâches de maintenance :</strong></div>
+        ${tachesHtml || `<div class="item-meta">Aucune tâche ajoutée pour l'instant.</div>`}
         ${
           !estCloture
-            ? `<div class="actions-row"><button type="button" class="btn-secondary" data-cloturer="${ot.id}">Clôturer l'OT</button></div>`
+            ? `
+          <form class="task-add-form" data-add-task-form="${ot.id}">
+            <input type="text" placeholder="Ex. Tester sécurité électrique / capteurs..." required />
+            <button type="submit" class="btn-secondary btn-small">+ Tâche</button>
+          </form>
+        `
             : ""
         }
       </div>
-      <span class="badge ${estCloture ? "ok" : ""}">${ot.statut}</span>
+
+      ${
+        !estCloture
+          ? `<div class="actions-row"><button type="button" class="btn-secondary" data-cloturer="${ot.id}">Clôturer l'OT</button></div>`
+          : ""
+      }
     `;
     otList.appendChild(li);
   });
 
+  // Ajouter une tâche à un OT
+  otList.querySelectorAll("[data-add-task-form]").forEach((tForm) => {
+    tForm.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const otId = tForm.dataset.addTaskForm;
+      const input = tForm.querySelector("input");
+      const libelle = input.value.trim();
+      if (!libelle) return;
+
+      const ot = ots.find((o) => o.id === otId);
+      if (!ot) return;
+
+      const nouvellesTaches = [
+        ...(Array.isArray(ot.taches) ? ot.taches : []),
+        {
+          id: "tache-" + Date.now() + "-" + Math.random().toString(36).slice(2, 6),
+          libelle,
+          realisee: false
+        }
+      ];
+
+      await updateDoc(doc(db, "ordresTravail", otId), { taches: nouvellesTaches });
+      input.value = "";
+    });
+  });
+
+  // Cocher / décocher une tâche
+  otList.querySelectorAll("[data-toggle-task]").forEach((chk) => {
+    chk.addEventListener("change", async () => {
+      const [otId, tacheId] = chk.dataset.toggleTask.split("::");
+      const ot = ots.find((o) => o.id === otId);
+      if (!ot || !Array.isArray(ot.taches)) return;
+
+      const majTaches = ot.taches.map((t) =>
+        t.id === tacheId ? { ...t, realisee: chk.checked } : t
+      );
+
+      await updateDoc(doc(db, "ordresTravail", otId), { taches: majTaches });
+    });
+  });
+
+  // Supprimer une tâche avant clôture
+  otList.querySelectorAll("[data-del-task]").forEach((btn) => {
+    btn.addEventListener("click", async () => {
+      const [otId, tacheId] = btn.dataset.delTask.split("::");
+      const ot = ots.find((o) => o.id === otId);
+      if (!ot || !Array.isArray(ot.taches)) return;
+
+      const majTaches = ot.taches.filter((t) => t.id !== tacheId);
+      await updateDoc(doc(db, "ordresTravail", otId), { taches: majTaches });
+    });
+  });
+
+  // Clôturer l'OT
   otList.querySelectorAll("[data-cloturer]").forEach((btn) => {
     btn.addEventListener("click", async () => {
       const ot = ots.find((o) => o.id === btn.dataset.cloturer);
       if (!ot) return;
-      const compteRendu = prompt("Compte rendu de maintenance (ex. Capteur remplacé et test fonctionnel OK) :") || "Intervention réalisée";
+
+      const taches = Array.isArray(ot.taches) ? ot.taches : [];
+      const nonFinies = taches.filter((t) => !t.realisee).length;
+      if (nonFinies > 0) {
+        const confirmer = confirm(
+          `Il reste ${nonFinies} tâche(s) non cochée(s). Voulez-vous quand même clôturer cet OT ?`
+        );
+        if (!confirmer) return;
+      }
+
+      const compteRendu =
+        prompt("Compte rendu de maintenance (ex. Capteur remplacé et test fonctionnel OK) :") ||
+        "Intervention réalisée";
 
       await updateDoc(doc(db, "ordresTravail", ot.id), {
         statut: "CLOTURE",
@@ -286,13 +393,12 @@ onSnapshot(otRef, (snapshot) => {
 
       if (ot.equipementId) {
         await updateDoc(doc(db, "equipements", ot.equipementId), {
-            statut: "OPERATIONNEL"
+          statut: "OPERATIONNEL"
         });
       }
     });
   });
 });
-
 // Service Worker PWA
 if ("serviceWorker" in navigator) {
   window.addEventListener("load", () => {
