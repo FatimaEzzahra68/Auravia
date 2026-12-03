@@ -82,3 +82,11 @@ form.addEventListener("submit", async (event) => {
     alert("Impossible d'enregistrer dans Firebase. Regarde la console (F12).");
   }
 });
+if ("serviceWorker" in navigator) {
+  window.addEventListener("load", () => {
+    navigator.serviceWorker
+      .register("./sw.js")
+      .then(() => console.log("Service Worker Auravia enregistré"))
+      .catch((err) => console.error("Erreur Service Worker :", err));
+  });
+}
