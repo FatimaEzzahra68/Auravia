@@ -1,4 +1,3 @@
-import { initializeApp } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js";
 import {
   collection,
   addDoc,
@@ -7,19 +6,6 @@ import {
   onSnapshot
 } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
 import { db } from "./firebase-config.js";
-
-const firebaseConfig = {
-  apiKey: "AIzaSyBaI0ASaMa_8Y_bwJkXlhwz-gHqjjNptsY",
-  authDomain: "auravia-eb60e.firebaseapp.com",
-  projectId: "auravia-eb60e",
-  storageBucket: "auravia-eb60e.firebasestorage.app",
-  messagingSenderId: "815502055849",
-  appId: "1:815502055849:web:28015f76223827e80a8cb8",
-  measurementId: "G-V38WMEKKSC"
-};
-
-const app = initializeApp(firebaseConfig);
-const db = getFirestore(app);
 
 const equipementsRef = collection(db, "equipements");
 const preventifsRef = collection(db, "plansPreventifs");
