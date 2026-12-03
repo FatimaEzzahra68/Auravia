@@ -6,56 +6,140 @@
   <title>Auravia — GMAO Biomédicale</title>
   <link rel="stylesheet" href="style.css" />
   <link rel="manifest" href="manifest.json" />
-<meta name="theme-color" content="#2b2640" />
+  <meta name="theme-color" content="#2b2640" />
 </head>
 <body>
   <header class="topbar">
     <h1>Auravia</h1>
-    <p>Suivi biomédical des équipements et interventions</p>
+    <p>Suivi biomédical des équipements, demandes et ordres de travail</p>
+    <nav class="tabs" aria-label="Navigation Auravia">
+      <button type="button" class="tab-btn active" data-tab="parc">Parc &amp; Préventif</button>
+      <button type="button" class="tab-btn" data-tab="ot">Demandes &amp; Ordres de travail</button>
+    </nav>
   </header>
 
   <main class="container">
-    <section class="card">
-      <h2>Ajouter un équipement</h2>
-      <form id="equipement-form">
-        <div class="field">
-          <label for="code-inventaire">Code inventaire</label>
-          <input id="code-inventaire" type="text" placeholder="Ex. EQ-REA-01" required />
-        </div>
+    <!-- ONGLET 1 : PARC EQUIPEMENTS & PLANS PREVENTIFS -->
+    <div id="tab-parc" class="tab-panel active">
+      <section class="card">
+        <h2>Ajouter un équipement</h2>
+        <form id="equipement-form">
+          <div class="field">
+            <label for="code-inventaire">Code inventaire</label>
+            <input id="code-inventaire" type="text" placeholder="Ex. EQ-REA-01" required />
+          </div>
 
-        <div class="field">
-          <label for="designation">Désignation</label>
-          <input id="designation" type="text" placeholder="Ex. Moniteur multiparamétrique" required />
-        </div>
+          <div class="field">
+            <label for="designation">Désignation</label>
+            <input id="designation" type="text" placeholder="Ex. Moniteur multiparamétrique" required />
+          </div>
 
-        <div class="field">
-          <label for="marque-modele">Marque / Modèle</label>
-          <input id="marque-modele" type="text" placeholder="Ex. Nihon Kohden Vismo" required />
-        </div>
+          <div class="field">
+            <label for="marque-modele">Marque / Modèle</label>
+            <input id="marque-modele" type="text" placeholder="Ex. Nihon Kohden Vismo" required />
+          </div>
 
-        <div class="field">
-          <label for="service-nom">Service hospitalier</label>
-          <input id="service-nom" type="text" placeholder="Ex. Réanimation" required />
-        </div>
+          <div class="field">
+            <label for="service-nom">Service hospitalier</label>
+            <input id="service-nom" type="text" placeholder="Ex. Réanimation" required />
+          </div>
 
-        <div class="field">
-          <label for="criticite">Criticité</label>
-          <select id="criticite">
-            <option value="ELEVEE">Élevée</option>
-            <option value="MOYENNE" selected>Moyenne</option>
-            <option value="FAIBLE">Faible</option>
-          </select>
-        </div>
+          <div class="field">
+            <label for="criticite">Criticité</label>
+            <select id="criticite">
+              <option value="ELEVEE">Élevée</option>
+              <option value="MOYENNE" selected>Moyenne</option>
+              <option value="FAIBLE">Faible</option>
+            </select>
+          </div>
 
-        <button type="submit">Enregistrer dans Auravia</button>
-      </form>
-    </section>
+          <button type="submit">Enregistrer l'équipement</button>
+        </form>
+      </section>
 
-    <section class="card">
-      <h2>Parc d'équipements (<span id="count">0</span>)</h2>
-      <p id="status-msg" class="item-meta" style="margin-bottom: 10px;"></p>
-      <ul id="equipement-list" class="list"></ul>
-    </section>
+      <section class="card">
+        <h2>Parc d'équipements (<span id="count">0</span>)</h2>
+        <p id="status-msg" class="item-meta" style="margin-bottom: 10px;"></p>
+        <ul id="equipement-list" class="list"></ul>
+      </section>
+
+      <section class="card">
+        <h2>Planification préventive</h2>
+        <form id="preventif-form">
+          <div class="field">
+            <label for="prev-equipement">Équipement concerné</label>
+            <select id="prev-equipement" required></select>
+          </div>
+
+          <div class="field">
+            <label for="prev-titre">Titre du plan préventif</label>
+            <input id="prev-titre" type="text" placeholder="Ex. Contrôle sécurité électrique & calibration" required />
+          </div>
+
+          <div class="field">
+            <label for="prev-periodicite">Périodicité</label>
+            <select id="prev-periodicite">
+              <option value="MENSUELLE">Mensuelle</option>
+              <option value="TRIMESTRIELLE" selected>Trimestrielle</option>
+              <option value="SEMESTRIELLE">Semestrielle</option>
+            </select>
+          </div>
+
+          <div class="field">
+            <label for="prev-echeance">Prochaine échéance</label>
+            <input id="prev-echeance" type="date" required />
+          </div>
+
+          <button type="submit">Créer le plan préventif</button>
+        </form>
+
+        <ul id="preventif-list" class="list" style="margin-top: 16px;"></ul>
+      </section>
+    </div>
+
+    <!-- ONGLET 2 : DEMANDES D'INTERVENTION & ORDRES DE TRAVAIL -->
+    <div id="tab-ot" class="tab-panel">
+      <section class="card">
+        <h2>Nouvelle demande d'intervention (panne / anomalie)</h2>
+        <form id="demande-form">
+          <div class="field">
+            <label for="demande-equipement">Équipement en panne ou anomalie</label>
+            <select id="demande-equipement" required></select>
+          </div>
+
+          <div class="field">
+            <label for="demande-demandeur">Demandeur (service / nom)</label>
+            <input id="demande-demandeur" type="text" placeholder="Ex. Major Réanimation" required />
+          </div>
+
+          <div class="field">
+            <label for="demande-priorite">Priorité</label>
+            <select id="demande-priorite">
+              <option value="URGENTE">Urgente</option>
+              <option value="NORMALE" selected>Normale</option>
+              <option value="BASSE">Basse</option>
+            </select>
+          </div>
+
+          <div class="field">
+            <label for="demande-desc">Description du problème</label>
+            <input id="demande-desc" type="text" placeholder="Ex. Alarme SpO2 intermittente ou écran noir" required />
+          </div>
+
+          <button type="submit">Envoyer la demande</button>
+        </form>
+      </section>
+
+      <section class="card">
+        <h2>Demandes d'intervention (<span id="demande-count">0</span>)</h2>
+        <ul id="demande-list" class="list"></ul>
+      </section>
+
+      <section class="card">
+        <h2>Ordres de travail (<span id="ot-count">0</span>)</h2>
+        <ul id="ot-list" class="list"></ul>
+      </section>
+    </div>
   </main>
 
   <script type="module" src="app.js"></script>

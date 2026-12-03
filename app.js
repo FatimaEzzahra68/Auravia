@@ -3,10 +3,9 @@ import {
   getFirestore,
   collection,
   addDoc,
-  onSnapshot,
-  query,
-  orderBy,
-  serverTimestamp
+  updateDoc,
+  doc,
+  onSnapshot
 } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
 
 const firebaseConfig = {
@@ -21,72 +20,284 @@ const firebaseConfig = {
 
 const app = initializeApp(firebaseConfig);
 const db = getFirestore(app);
-const equipementsRef = collection(db, "equipements");
 
-const form = document.getElementById("equipement-form");
-const list = document.getElementById("equipement-list");
-const count = document.getElementById("count");
+const equipementsRef = collection(db, "equipements");
+const preventifsRef = collection(db, "plansPreventifs");
+const demandesRef = collection(db, "demandesIntervention");
+const otRef = collection(db, "ordresTravail");
+
+let equipementsCache = [];
+
+// Navigation par onglets
+document.querySelectorAll(".tab-btn").forEach((btn) => {
+  btn.addEventListener("click", () => {
+    document.querySelectorAll(".tab-btn").forEach((b) => b.classList.remove("active"));
+    document.querySelectorAll(".tab-panel").forEach((p) => p.classList.remove("active"));
+    btn.classList.add("active");
+    document.getElementById(`tab-${btn.dataset.tab}`).classList.add("active");
+  });
+});
+
+// Éléments DOM
+const eqForm = document.getElementById("equipement-form");
+const eqList = document.getElementById("equipement-list");
+const eqCount = document.getElementById("count");
 const statusMsg = document.getElementById("status-msg");
+const prevEqSelect = document.getElementById("prev-equipement");
+const demandeEqSelect = document.getElementById("demande-equipement");
+
+const prevForm = document.getElementById("preventif-form");
+const prevList = document.getElementById("preventif-list");
+
+const demandeForm = document.getElementById("demande-form");
+const demandeList = document.getElementById("demande-list");
+const demandeCount = document.getElementById("demande-count");
+
+const otList = document.getElementById("ot-list");
+const otCount = document.getElementById("ot-count");
+
+function refreshEquipementSelects(items) {
+  const optionsHtml =
+    items.length === 0
+      ? `<option value="">Aucun équipement enregistré</option>`
+      : items
+          .map(
+            (eq) =>
+              `<option value="${eq.id}">${eq.codeInventaire} — ${eq.designation} (${eq.serviceNom})</option>`
+          )
+          .join("");
+
+  prevEqSelect.innerHTML = optionsHtml;
+  demandeEqSelect.innerHTML = optionsHtml;
+}
 
 function renderEquipements(items) {
-  list.innerHTML = "";
-  count.textContent = items.length;
+  eqList.innerHTML = "";
+  eqCount.textContent = items.length;
+  refreshEquipementSelects(items);
 
   items.forEach((eq) => {
+    const isEnPanne = eq.statut === "EN_PANNE";
     const li = document.createElement("li");
     li.className = "item";
     li.innerHTML = `
       <div>
         <strong>${eq.designation}</strong> (${eq.codeInventaire})
-        <div class="item-meta">${eq.marqueModele} — Service : ${eq.serviceNom}</div>
+        <div class="item-meta">${eq.marqueModele} — Service : ${eq.serviceNom} — État : ${eq.statut || "OPERATIONNEL"}</div>
       </div>
-      <span class="badge">${eq.criticite}</span>
+      <span class="badge ${isEnPanne ? "alerte" : "ok"}">${isEnPanne ? "EN PANNE" : eq.criticite}</span>
     `;
-    list.appendChild(li);
+    eqList.appendChild(li);
   });
 }
 
-// Écoute en temps réel la collection "equipements" dans Firestore
-const q = query(equipementsRef, orderBy("creeLe", "desc"));
+// 1. Équipements
 onSnapshot(
-  q,
+  equipementsRef,
   (snapshot) => {
-    const items = snapshot.docs.map((doc) => ({ id: doc.id, ...doc.data() }));
-    renderEquipements(items);
-    statusMsg.textContent = "Connecté à Firebase Firestore";
+    equipementsCache = snapshot.docs.map((d) => ({ id: d.id, ...d.data() }));
+    renderEquipements(equipementsCache);
+    statusMsg.textContent = `Connecté à Firestore (${equipementsCache.length} équipement(s))`;
   },
-  (error) => {
-    console.error("Erreur Firestore :", error);
-    statusMsg.textContent = "Vérifie ta configuration Firebase ou lance via Live Server.";
+  (err) => {
+    statusMsg.textContent = "Erreur équipements : " + err.message;
   }
 );
 
-form.addEventListener("submit", async (event) => {
-  event.preventDefault();
-
-  const nouvelEquipement = {
+eqForm.addEventListener("submit", async (e) => {
+  e.preventDefault();
+  await addDoc(equipementsRef, {
     codeInventaire: document.getElementById("code-inventaire").value.trim(),
     designation: document.getElementById("designation").value.trim(),
     marqueModele: document.getElementById("marque-modele").value.trim(),
     serviceNom: document.getElementById("service-nom").value.trim(),
     criticite: document.getElementById("criticite").value,
     statut: "OPERATIONNEL",
-    creeLe: serverTimestamp()
-  };
-
-  try {
-    await addDoc(equipementsRef, nouvelEquipement);
-    form.reset();
-  } catch (error) {
-    console.error("Erreur d'ajout :", error);
-    alert("Impossible d'enregistrer dans Firebase. Regarde la console (F12).");
-  }
+    dateCreation: new Date().toISOString()
+  });
+  eqForm.reset();
 });
+
+// 2. Plans préventifs
+onSnapshot(preventifsRef, (snapshot) => {
+  const plans = snapshot.docs.map((d) => ({ id: d.id, ...d.data() }));
+  prevList.innerHTML = "";
+
+  plans.forEach((plan) => {
+    const li = document.createElement("li");
+    li.className = "item";
+    li.innerHTML = `
+      <div>
+        <strong>${plan.titre}</strong> — ${plan.equipementLabel || ""}
+        <div class="item-meta">Périodicité : ${plan.periodicite} | Échéance : ${plan.prochaineEcheance}</div>
+        <div class="actions-row">
+          <button type="button" class="btn-secondary" data-gen-ot="${plan.id}">Générer OT préventif</button>
+        </div>
+      </div>
+      <span class="badge">PRÉVENTIF</span>
+    `;
+    prevList.appendChild(li);
+  });
+
+  prevList.querySelectorAll("[data-gen-ot]").forEach((btn) => {
+    btn.addEventListener("click", async () => {
+      const plan = plans.find((p) => p.id === btn.dataset.genOt);
+      if (!plan) return;
+      await addDoc(otRef, {
+        numeroOT: "OT-PREV-" + Date.now().toString().slice(-4),
+        type: "PREVENTIF",
+        statut: "EN_COURS",
+        equipementId: plan.equipementId,
+        equipementLabel: plan.equipementLabel,
+        titre: plan.titre,
+        compteRendu: "",
+        dateCreation: new Date().toISOString()
+      });
+      alert("Ordre de travail préventif créé dans l'onglet 'Demandes & Ordres de travail' !");
+    });
+  });
+});
+
+prevForm.addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const eqId = prevEqSelect.value;
+  const eqLabel = prevEqSelect.options[prevEqSelect.selectedIndex]?.text || "";
+  if (!eqId) return;
+
+  await addDoc(preventifsRef, {
+    equipementId: eqId,
+    equipementLabel: eqLabel,
+    titre: document.getElementById("prev-titre").value.trim(),
+    periodicite: document.getElementById("prev-periodicite").value,
+    prochaineEcheance: document.getElementById("prev-echeance").value,
+    actif: true
+  });
+  prevForm.reset();
+});
+
+// 3. Demandes d'intervention -> création d'un OT curatif
+onSnapshot(demandesRef, (snapshot) => {
+  const demandes = snapshot.docs.map((d) => ({ id: d.id, ...d.data() }));
+  demandeList.innerHTML = "";
+  demandeCount.textContent = demandes.length;
+
+  demandes.forEach((dem) => {
+    const li = document.createElement("li");
+    li.className = "item";
+    li.innerHTML = `
+      <div>
+        <strong>${dem.equipementLabel || "Équipement"}</strong> — ${dem.descriptionPanne}
+        <div class="item-meta">Demandeur : ${dem.demandeur} | Statut : ${dem.statut}</div>
+        ${
+          dem.statut === "NOUVELLE"
+            ? `<div class="actions-row"><button type="button" class="btn-secondary" data-create-ot="${dem.id}">Créer un OT curatif</button></div>`
+            : ""
+        }
+      </div>
+      <span class="badge alerte">${dem.priorite}</span>
+    `;
+    demandeList.appendChild(li);
+  });
+
+  demandeList.querySelectorAll("[data-create-ot]").forEach((btn) => {
+    btn.addEventListener("click", async () => {
+      const dem = demandes.find((d) => d.id === btn.dataset.createOt);
+      if (!dem) return;
+
+      await addDoc(otRef, {
+        numeroOT: "OT-CUR-" + Date.now().toString().slice(-4),
+        type: "CURATIF",
+        statut: "EN_COURS",
+        equipementId: dem.equipementId,
+        equipementLabel: dem.equipementLabel,
+        titre: dem.descriptionPanne,
+        compteRendu: "",
+        dateCreation: new Date().toISOString()
+      });
+
+      await updateDoc(doc(db, "demandesIntervention", dem.id), {
+        statut: "PRIS_EN_CHARGE"
+      });
+
+      if (dem.equipementId) {
+        await updateDoc(doc(db, "equipements", dem.equipementId), {
+          statut: "EN_PANNE"
+        });
+      }
+    });
+  });
+});
+
+demandeForm.addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const eqId = demandeEqSelect.value;
+  const eqLabel = demandeEqSelect.options[demandeEqSelect.selectedIndex]?.text || "";
+  if (!eqId) return;
+
+  await addDoc(demandesRef, {
+    equipementId: eqId,
+    equipementLabel: eqLabel,
+    demandeur: document.getElementById("demande-demandeur").value.trim(),
+    priorite: document.getElementById("demande-priorite").value,
+    descriptionPanne: document.getElementById("demande-desc").value.trim(),
+    statut: "NOUVELLE",
+    dateCreation: new Date().toISOString()
+  });
+  demandeForm.reset();
+});
+
+// 4. Ordres de travail -> clôture et remise opérationnelle
+onSnapshot(otRef, (snapshot) => {
+  const ots = snapshot.docs.map((d) => ({ id: d.id, ...d.data() }));
+  otList.innerHTML = "";
+  otCount.textContent = ots.length;
+
+  ots.forEach((ot) => {
+    const estCloture = ot.statut === "CLOTURE";
+    const li = document.createElement("li");
+    li.className = "item";
+    li.innerHTML = `
+      <div>
+        <strong>${ot.numeroOT}</strong> (${ot.type}) — ${ot.equipementLabel || ""}
+        <div class="item-meta">Objet : ${ot.titre} | Statut : ${ot.statut}</div>
+        ${ot.compteRendu ? `<div class="item-meta">Compte rendu : ${ot.compteRendu}</div>` : ""}
+        ${
+          !estCloture
+            ? `<div class="actions-row"><button type="button" class="btn-secondary" data-cloturer="${ot.id}">Clôturer l'OT</button></div>`
+            : ""
+        }
+      </div>
+      <span class="badge ${estCloture ? "ok" : ""}">${ot.statut}</span>
+    `;
+    otList.appendChild(li);
+  });
+
+  otList.querySelectorAll("[data-cloturer]").forEach((btn) => {
+    btn.addEventListener("click", async () => {
+      const ot = ots.find((o) => o.id === btn.dataset.cloturer);
+      if (!ot) return;
+      const compteRendu = prompt("Compte rendu de maintenance (ex. Capteur remplacé et test fonctionnel OK) :") || "Intervention réalisée";
+
+      await updateDoc(doc(db, "ordresTravail", ot.id), {
+        statut: "CLOTURE",
+        compteRendu,
+        dateCloture: new Date().toISOString()
+      });
+
+      if (ot.equipementId) {
+        await updateDoc(doc(db, "equipements", ot.id === undefined ? "" : ot.equipementId), {
+          statut: "OPERATIONNEL"
+        });
+      }
+    });
+  });
+});
+
+// Service Worker PWA
 if ("serviceWorker" in navigator) {
   window.addEventListener("load", () => {
     navigator.serviceWorker
       .register("./sw.js")
-      .then(() => console.log("Service Worker Auravia enregistré"))
       .catch((err) => console.error("Erreur Service Worker :", err));
   });
 }

@@ -115,3 +115,59 @@ button:hover {
   background: #ece9fa;
   color: #3d3480;
 }
+.tabs {
+  display: flex;
+  gap: 8px;
+  margin-top: 14px;
+  flex-wrap: wrap;
+}
+
+.tab-btn {
+  margin-top: 0;
+  background: #433b66;
+  border: 1px solid #6b609c;
+  padding: 8px 14px;
+  font-size: 0.9rem;
+}
+
+.tab-btn.active {
+  background: #ffffff;
+  color: #2b2640;
+}
+
+.tab-panel {
+  display: none;
+}
+
+.tab-panel.active {
+  display: grid;
+  gap: 20px;
+}
+
+.badge.alerte {
+  background: #fde8e8;
+  color: #9b1c1c;
+}
+
+.badge.ok {
+  background: #e1f5ee;
+  color: #0f6e56;
+}
+
+.actions-row {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-top: 8px;
+}
+
+.btn-secondary {
+  background: #ece9fa;
+  color: #2b2640;
+  padding: 7px 12px;
+  font-size: 0.85rem;
+}
+
+.btn-secondary:hover {
+  background: #dcd6f7;
+}
