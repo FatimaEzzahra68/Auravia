@@ -238,3 +238,41 @@ button, .tab-btn {
   background: #fde8e8;
   color: #9b1c1c;
 }
+.detail-card {
+  border: 2px solid #4e449c;
+  background: #fdfcff;
+}
+
+.detail-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 12px;
+  margin-bottom: 12px;
+}
+
+.detail-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  gap: 10px;
+  margin: 12px 0;
+}
+
+.detail-box {
+  background: #f6f5f2;
+  border: 1px solid #e3e0d8;
+  border-radius: 8px;
+  padding: 10px 12px;
+  font-size: 0.88rem;
+}
+
+.detail-section {
+  margin-top: 14px;
+  padding-top: 12px;
+  border-top: 1px solid #ece9e1;
+}
+
+.detail-section h3 {
+  font-size: 0.98rem;
+  margin-bottom: 8px;
+}
