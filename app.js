@@ -118,6 +118,7 @@ const loginPassword = document.getElementById("login-password");
 const registerForm = document.getElementById("register-form");
 const regNom = document.getElementById("reg-nom");
 const regRole = document.getElementById("reg-role");
+const regServiceField = document.getElementById("reg-service-field");
 const regService = document.getElementById("reg-service");
 const regBiomedFields = document.getElementById("reg-biomed-fields");
 const regSpecialite = document.getElementById("reg-specialite");
@@ -151,6 +152,22 @@ function showAuthError(msg) {
   }
 }
 
+function updateRegisterRoleFields() {
+  const isBiomed = regRole.value === "TECHNICIEN" || regRole.value === "ING_BIOMED";
+  regBiomedFields.style.display = isBiomed ? "block" : "none";
+  if (regServiceField) {
+    regServiceField.style.display = isBiomed ? "none" : "flex";
+  }
+  if (regService) {
+    regService.required = !isBiomed;
+    if (isBiomed) regService.value = "";
+  }
+  if (regSpecialite) {
+    regSpecialite.required = isBiomed;
+    if (!isBiomed) regSpecialite.value = "";
+  }
+}
+
 // Bascule Connexion / Inscription
 showLoginTabBtn.addEventListener("click", () => {
   showLoginTabBtn.classList.add("active");
@@ -168,10 +185,8 @@ showRegisterTabBtn.addEventListener("click", () => {
   showAuthError("");
 });
 
-regRole.addEventListener("change", () => {
-  const isBiomed = regRole.value === "TECHNICIEN" || regRole.value === "ING_BIOMED";
-  regBiomedFields.style.display = isBiomed ? "block" : "none";
-});
+regRole.addEventListener("change", updateRegisterRoleFields);
+updateRegisterRoleFields();
 
 function applySessionUI() {
   if (!currentUserProfile) {
@@ -190,7 +205,9 @@ function applySessionUI() {
   if (appMain) appMain.style.display = "grid";
   showAuthError("");
   sessionBar.style.display = "flex";
-  sessionUserLabel.textContent = `${currentUserProfile.nom}${currentUserProfile.service ? " — " + currentUserProfile.service : ""}`;
+
+  const detailSession = currentUserProfile.service || currentUserProfile.specialite || "";
+  sessionUserLabel.textContent = `${currentUserProfile.nom}${detailSession ? " — " + detailSession : ""}`;
   sessionRoleBadge.textContent = ROLE_LABELS[currentUserProfile.role] || currentUserProfile.role;
 
   if (currentUserProfile.role === "SOIGNANT") {
@@ -251,8 +268,9 @@ registerForm.addEventListener("submit", async (e) => {
 
   const nom = regNom.value.trim();
   const role = regRole.value;
-  const service = regService.value.trim();
-  const specialite = regSpecialite.value.trim();
+  const isBiomed = role === "TECHNICIEN" || role === "ING_BIOMED";
+  const service = isBiomed ? "" : regService.value.trim();
+  const specialite = isBiomed ? regSpecialite.value.trim() : "";
   const email = regEmail.value.trim().toLowerCase();
   const password = regPassword.value;
 
@@ -276,14 +294,14 @@ registerForm.addEventListener("submit", async (e) => {
       await setDoc(doc(db, "techniciens", uid), {
         uid,
         nom,
-        specialite: specialite || service || "Maintenance biomédicale",
+        specialite: specialite || "Maintenance biomédicale",
         email
       });
     }
 
     currentUserProfile = profil;
     registerForm.reset();
-    regBiomedFields.style.display = "none";
+    updateRegisterRoleFields();
     applySessionUI();
   } catch (err) {
     showAuthError(formatAuthError(err));
@@ -310,6 +328,7 @@ onAuthStateChanged(auth, async (user) => {
         nom: user.email || "Utilisateur",
         role: "SOIGNANT",
         service: "",
+        specialite: "",
         email: user.email || ""
       };
     }
@@ -320,6 +339,7 @@ onAuthStateChanged(auth, async (user) => {
       nom: user.email || "Utilisateur",
       role: "SOIGNANT",
       service: "",
+      specialite: "",
       email: user.email || ""
     };
   }
@@ -1326,12 +1346,17 @@ function renderUtilisateursAdmin() {
   }
 
   utilisateursCache.forEach((u) => {
+    const isBiomed = u.role === "TECHNICIEN" || u.role === "ING_BIOMED";
+    const infoLigne = isBiomed
+      ? `Spécialité : ${escapeHtml(u.specialite || "—")}`
+      : `Service : ${escapeHtml(u.service || "—")}`;
+
     const li = document.createElement("li");
     li.className = "item";
     li.innerHTML = `
       <div>
         <strong>${escapeHtml(u.nom)}</strong> — ${escapeHtml(u.email || "")}
-        <div class="item-meta">Service : ${escapeHtml(u.service || "—")}${u.specialite ? " | Spécialité : " + escapeHtml(u.specialite) : ""}</div>
+        <div class="item-meta">${infoLigne}</div>
       </div>
       <span class="badge">${escapeHtml(ROLE_LABELS[u.role] || u.role)}</span>
     `;
