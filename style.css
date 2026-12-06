@@ -550,3 +550,42 @@ button:hover {
     display: none !important;
   }
 }
+.auth-switch {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  background: #f6f5f2;
+  padding: 6px;
+  border-radius: 10px;
+  border: 1px solid #e3e0d8;
+  margin-bottom: 18px;
+}
+
+.auth-tab-btn {
+  margin-top: 0;
+  background: transparent;
+  color: #5e5b52;
+  padding: 9px 12px;
+  font-size: 0.9rem;
+  border-radius: 8px;
+}
+
+.auth-tab-btn:hover {
+  background: #ece9fa;
+  color: #2b2640;
+}
+
+.auth-tab-btn.active {
+  background: #4e449c;
+  color: #ffffff;
+}
+
+.auth-error {
+  margin-top: 12px;
+  padding: 10px 12px;
+  border-radius: 8px;
+  background: #fde8e8;
+  color: #9b1c1c;
+  font-size: 0.86rem;
+  font-weight: 500;
+}

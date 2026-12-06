@@ -1,14 +1,22 @@
 import {
   collection,
   addDoc,
+  setDoc,
+  getDoc,
   updateDoc,
   deleteDoc,
   doc,
   onSnapshot
 } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
-import { db } from "./firebase-config.js";
-
-const SESSION_KEY = "auravia_session_v1";
+import {
+  createUserWithEmailAndPassword,
+  signInWithEmailAndPassword,
+  signOut,
+  onAuthStateChanged,
+  setPersistence,
+  browserSessionPersistence
+} from "https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js";
+import { db, auth } from "./firebase-config.js";
 
 const ROLE_LABELS = {
   SOIGNANT: "Médecin / Soignant / Personnel",
@@ -28,6 +36,7 @@ const demandesRef = collection(db, "demandesIntervention");
 const otRef = collection(db, "ordresTravail");
 const techniciensRef = collection(db, "techniciens");
 const servicesAdminRef = collection(db, "servicesHospitaliers");
+const utilisateursRef = collection(db, "utilisateurs");
 
 let equipementsCache = [];
 let plansCache = [];
@@ -35,43 +44,23 @@ let demandesCache = [];
 let otsCache = [];
 let techniciensCache = [];
 let servicesAdminCache = [];
+let utilisateursCache = [];
 
 let equipementSelectionneId = null;
 let editionFicheOuverte = false;
 let filtreStatut = "TOUS";
 let filtreService = "TOUS";
 
-let currentSession = loadSession();
+let currentUserProfile = null;
 
-function loadSession() {
-  try {
-    const raw = sessionStorage.getItem(SESSION_KEY);
-    if (!raw) return null;
-    const parsed = JSON.parse(raw);
-    if (!parsed?.role || !ROLE_LEVEL[parsed.role]) return null;
-    return parsed;
-  } catch {
-    return null;
-  }
-}
-
-function saveSession(sessionObj) {
-  currentSession = sessionObj;
-  sessionStorage.setItem(SESSION_KEY, JSON.stringify(sessionObj));
-  applySessionUI();
-}
-
-function clearSession() {
-  currentSession = null;
-  sessionStorage.removeItem(SESSION_KEY);
-  equipementSelectionneId = null;
-  editionFicheOuverte = false;
-  applySessionUI();
-}
+// Persistance de session navigateur (sessionStorage via Firebase Auth)
+setPersistence(auth, browserSessionPersistence).catch((err) => {
+  console.error("Erreur persistance Auth :", err);
+});
 
 function hasMinRole(minRole) {
-  if (!currentSession) return false;
-  return (ROLE_LEVEL[currentSession.role] || 0) >= (ROLE_LEVEL[minRole] || 0);
+  if (!currentUserProfile) return false;
+  return (ROLE_LEVEL[currentUserProfile.role] || 0) >= (ROLE_LEVEL[minRole] || 0);
 }
 
 function escapeHtml(value) {
@@ -90,12 +79,48 @@ function formatDateFr(isoString) {
   return d.toLocaleString("fr-FR");
 }
 
-// Éléments DOM — Session & Portails
+function formatAuthError(err) {
+  const code = err?.code || "";
+  if (code === "auth/email-already-in-use") {
+    return "Cette adresse email est déjà utilisée. Passez sur « Se connecter ».";
+  }
+  if (code === "auth/invalid-email") {
+    return "Adresse email invalide.";
+  }
+  if (code === "auth/weak-password") {
+    return "Le mot de passe doit contenir au moins 6 caractères.";
+  }
+  if (
+    code === "auth/invalid-credential" ||
+    code === "auth/user-not-found" ||
+    code === "auth/wrong-password"
+  ) {
+    return "Email ou mot de passe incorrect.";
+  }
+  return err?.message || "Erreur d'authentification.";
+}
+
+// Éléments DOM — Authentification & Portails
 const loginScreen = document.getElementById("login-screen");
+const showLoginTabBtn = document.getElementById("show-login-tab");
+const showRegisterTabBtn = document.getElementById("show-register-tab");
+const loginPane = document.getElementById("login-pane");
+const registerPane = document.getElementById("register-pane");
+const authErrorMsg = document.getElementById("auth-error-msg");
+
 const loginForm = document.getElementById("login-form");
-const loginNom = document.getElementById("login-nom");
-const loginService = document.getElementById("login-service");
-const loginRole = document.getElementById("login-role");
+const loginEmail = document.getElementById("login-email");
+const loginPassword = document.getElementById("login-password");
+
+const registerForm = document.getElementById("register-form");
+const regNom = document.getElementById("reg-nom");
+const regRole = document.getElementById("reg-role");
+const regService = document.getElementById("reg-service");
+const regBiomedFields = document.getElementById("reg-biomed-fields");
+const regMatricule = document.getElementById("reg-matricule");
+const regSpecialite = document.getElementById("reg-specialite");
+const regEmail = document.getElementById("reg-email");
+const regPassword = document.getElementById("reg-password");
 
 const sessionBar = document.getElementById("session-bar");
 const sessionUserLabel = document.getElementById("session-user-label");
@@ -113,8 +138,41 @@ const soignantPriorite = document.getElementById("soignant-priorite");
 const soignantDesc = document.getElementById("soignant-desc");
 const soignantFeedback = document.getElementById("soignant-feedback");
 
+function showAuthError(msg) {
+  if (!authErrorMsg) return;
+  if (!msg) {
+    authErrorMsg.style.display = "none";
+    authErrorMsg.textContent = "";
+  } else {
+    authErrorMsg.style.display = "block";
+    authErrorMsg.textContent = msg;
+  }
+}
+
+// Bascule Connexion / Création de compte
+showLoginTabBtn.addEventListener("click", () => {
+  showLoginTabBtn.classList.add("active");
+  showRegisterTabBtn.classList.remove("active");
+  loginPane.style.display = "block";
+  registerPane.style.display = "none";
+  showAuthError("");
+});
+
+showRegisterTabBtn.addEventListener("click", () => {
+  showRegisterTabBtn.classList.add("active");
+  showLoginTabBtn.classList.remove("active");
+  loginPane.style.display = "none";
+  registerPane.style.display = "block";
+  showAuthError("");
+});
+
+regRole.addEventListener("change", () => {
+  const isBiomed = regRole.value === "TECHNICIEN" || regRole.value === "ING_BIOMED";
+  regBiomedFields.style.display = isBiomed ? "block" : "none";
+});
+
 function applySessionUI() {
-  if (!currentSession) {
+  if (!currentUserProfile) {
     loginScreen.style.display = "block";
     portalSoignant.style.display = "none";
     appWorkspace.style.display = "none";
@@ -124,18 +182,19 @@ function applySessionUI() {
   }
 
   loginScreen.style.display = "none";
+  showAuthError("");
   sessionBar.style.display = "flex";
-  sessionUserLabel.textContent = `${currentSession.nom}${currentSession.service ? " — " + currentSession.service : ""}`;
-  sessionRoleBadge.textContent = ROLE_LABELS[currentSession.role] || currentSession.role;
+  sessionUserLabel.textContent = `${currentUserProfile.nom}${currentUserProfile.service ? " — " + currentUserProfile.service : ""}`;
+  sessionRoleBadge.textContent = ROLE_LABELS[currentUserProfile.role] || currentUserProfile.role;
 
-  if (currentSession.role === "SOIGNANT") {
+  if (currentUserProfile.role === "SOIGNANT") {
     portalSoignant.style.display = "block";
     appWorkspace.style.display = "none";
     mainNav.style.display = "none";
-    if (soignantDemandeur && !soignantDemandeur.value) {
-      soignantDemandeur.value = currentSession.service
-        ? `${currentSession.nom} — ${currentSession.service}`
-        : currentSession.nom;
+    if (soignantDemandeur) {
+      soignantDemandeur.value = currentUserProfile.service
+        ? `${currentUserProfile.nom} — ${currentUserProfile.service}`
+        : currentUserProfile.nom;
     }
     refreshEquipementSelects(equipementsCache);
     return;
@@ -160,33 +219,114 @@ function applySessionUI() {
   renderEquipements(equipementsCache);
   renderTechniciens();
   renderServicesAdmin();
+  renderUtilisateursAdmin();
 }
 
-loginForm.addEventListener("submit", (e) => {
+// Connexion par Email + Mot de passe
+loginForm.addEventListener("submit", async (e) => {
   e.preventDefault();
-  saveSession({
-    nom: loginNom.value.trim(),
-    service: loginService.value.trim(),
-    role: loginRole.value,
-    loginAt: new Date().toISOString()
-  });
-  loginForm.reset();
+  showAuthError("");
+  try {
+    await signInWithEmailAndPassword(
+      auth,
+      loginEmail.value.trim(),
+      loginPassword.value
+    );
+    loginForm.reset();
+  } catch (err) {
+    showAuthError(formatAuthError(err));
+  }
 });
 
-document.querySelectorAll("[data-quick-role]").forEach((btn) => {
-  btn.addEventListener("click", () => {
-    const [role, nom, service] = btn.dataset.quickRole.split("|");
-    saveSession({
-      role,
+// Inscription nouvel utilisateur
+registerForm.addEventListener("submit", async (e) => {
+  e.preventDefault();
+  showAuthError("");
+
+  const nom = regNom.value.trim();
+  const role = regRole.value;
+  const service = regService.value.trim();
+  const matricule = regMatricule.value.trim();
+  const specialite = regSpecialite.value.trim();
+  const email = regEmail.value.trim().toLowerCase();
+  const password = regPassword.value;
+
+  try {
+    const cred = await createUserWithEmailAndPassword(auth, email, password);
+    const uid = cred.user.uid;
+
+    const profil = {
+      uid,
       nom,
+      role,
       service,
-      loginAt: new Date().toISOString()
-    });
-  });
+      matricule,
+      specialite,
+      email,
+      dateCreation: new Date().toISOString()
+    };
+
+    await setDoc(doc(db, "utilisateurs", uid), profil);
+
+    // Si c'est un technicien, l'ajouter aussi dans la liste des techniciens pour l'ingénieur biomédical
+    if (role === "TECHNICIEN") {
+      await setDoc(doc(db, "techniciens", uid), {
+        uid,
+        nom,
+        matricule: matricule || `TECH-${uid.slice(0, 5).toUpperCase()}`,
+        specialite: specialite || service || "Maintenance biomédicale",
+        email
+      });
+    }
+
+    currentUserProfile = profil;
+    registerForm.reset();
+    regBiomedFields.style.display = "none";
+    applySessionUI();
+  } catch (err) {
+    showAuthError(formatAuthError(err));
+  }
 });
 
-btnLogout.addEventListener("click", () => {
-  clearSession();
+// Écoute de l'état de session Firebase Auth
+onAuthStateChanged(auth, async (user) => {
+  if (!user) {
+    currentUserProfile = null;
+    equipementSelectionneId = null;
+    editionFicheOuverte = false;
+    applySessionUI();
+    return;
+  }
+
+  try {
+    const snap = await getDoc(doc(db, "utilisateurs", user.uid));
+    if (snap.exists()) {
+      currentUserProfile = { id: snap.id, ...snap.data() };
+    } else {
+      currentUserProfile = {
+        uid: user.uid,
+        nom: user.email || "Utilisateur",
+        role: "SOIGNANT",
+        service: "",
+        email: user.email || ""
+      };
+    }
+  } catch (err) {
+    console.error("Erreur chargement profil utilisateur :", err);
+    currentUserProfile = {
+      uid: user.uid,
+      nom: user.email || "Utilisateur",
+      role: "SOIGNANT",
+      service: "",
+      email: user.email || ""
+    };
+  }
+
+  applySessionUI();
+});
+
+btnLogout.addEventListener("click", async () => {
+  await signOut(auth);
 });
 
 // Navigation par onglets
@@ -234,6 +374,9 @@ const techCount = document.getElementById("tech-count");
 const serviceAdminForm = document.getElementById("service-admin-form");
 const serviceAdminList = document.getElementById("service-admin-list");
 const serviceAdminCount = document.getElementById("service-admin-count");
+
+const usersAdminList = document.getElementById("users-admin-list");
+const usersAdminCount = document.getElementById("users-admin-count");
 
 // Rapport d'intervention
 function buildReportText(ot, eq) {
@@ -390,7 +533,7 @@ if (filterServiceSelect) {
 function updateServiceFilterOptions(items) {
   const servicesFromEq = items.map((eq) => eq.serviceNom).filter(Boolean);
   const servicesFromAdmin = servicesAdminCache.map((s) => s.nom).filter(Boolean);
-  const services = [...new Set([...servicesAdminCache.map((s) => s.nom), ...servicesFromEq, ...servicesFromAdmin].filter(Boolean))];
+  const services = [...new Set([...servicesFromAdmin, ...servicesFromEq])];
 
   if (servicesDatalist) {
     servicesDatalist.innerHTML = services
@@ -656,7 +799,7 @@ function renderEquipements(items) {
 // Soumission de demande depuis le portail Soignant / Médecin / Personnel
 soignantForm.addEventListener("submit", async (e) => {
   e.preventDefault();
-  if (!currentSession) return;
+  if (!currentUserProfile) return;
   const eqId = soignantEqSelect.value;
   const eqLabel = soignantEqSelect.options[soignantEqSelect.selectedIndex]?.text || "";
   if (!eqId) return;
@@ -668,7 +811,8 @@ soignantForm.addEventListener("submit", async (e) => {
     priorite: soignantPriorite.value,
     descriptionPanne: soignantDesc.value.trim(),
     statut: "NOUVELLE",
-    creeParRole: currentSession.role,
+    creeParUid: currentUserProfile.uid,
+    creeParRole: currentUserProfile.role,
     dateCreation: new Date().toISOString()
   });
 
@@ -738,8 +882,8 @@ onSnapshot(
         if (!plan) return;
 
         const defaultTech =
-          currentSession?.role === "TECHNICIEN"
-            ? currentSession.nom
+          currentUserProfile?.role === "TECHNICIEN"
+            ? currentUserProfile.nom
             : techniciensCache[0]?.nom || "Technicien biomédical";
         const technicien =
           prompt("Technicien biomédical assigné à cet OT préventif :", defaultTech) ||
@@ -824,8 +968,8 @@ onSnapshot(
         if (!dem) return;
 
         const defaultTech =
-          currentSession?.role === "TECHNICIEN"
-            ? currentSession.nom
+          currentUserProfile?.role === "TECHNICIEN"
+            ? currentUserProfile.nom
             : techniciensCache[0]?.nom || "Technicien biomédical";
         const technicien =
           prompt("Technicien biomédical assigné à cette intervention :", defaultTech) ||
@@ -877,7 +1021,8 @@ demandeForm.addEventListener("submit", async (e) => {
     priorite: document.getElementById("demande-priorite").value,
     descriptionPanne: document.getElementById("demande-desc").value.trim(),
     statut: "NOUVELLE",
-    creeParRole: currentSession?.role || "TECHNICIEN",
+    creeParUid: currentUserProfile?.uid || "",
+    creeParRole: currentUserProfile?.role || "TECHNICIEN",
     dateCreation: new Date().toISOString()
   });
   demandeForm.reset();
@@ -1079,7 +1224,7 @@ function renderTechniciens() {
     li.innerHTML = `
       <div>
         <strong>${escapeHtml(tech.nom)}</strong> (${escapeHtml(tech.matricule)})
-        <div class="item-meta">Spécialité : ${escapeHtml(tech.specialite)}</div>
+        <div class="item-meta">Spécialité : ${escapeHtml(tech.specialite)}${tech.email ? " | " + escapeHtml(tech.email) : ""}</div>
       </div>
       <button type="button" class="btn-small btn-danger-soft" data-del-tech="${escapeHtml(tech.id)}">Retirer</button>
     `;
@@ -1115,7 +1260,7 @@ techForm.addEventListener("submit", async (e) => {
   techForm.reset();
 });
 
-// 6. Administration : Éléments administratifs (Services hospitaliers)
+// 6. Administration : Services hospitaliers
 function renderServicesAdmin() {
   updateServiceFilterOptions(equipementsCache);
   if (!hasMinRole("ING_BIOMED") || !serviceAdminList) return;
@@ -1168,7 +1313,43 @@ serviceAdminForm.addEventListener("submit", async (e) => {
   serviceAdminForm.reset();
 });
 
-// Initialisation de l'interface selon la session active
+// 7. Administration : Liste des comptes utilisateurs enregistrés
+function renderUtilisateursAdmin() {
+  if (!hasMinRole("ING_BIOMED") || !usersAdminList) return;
+  usersAdminCount.textContent = utilisateursCache.length;
+  usersAdminList.innerHTML = "";
+
+  if (utilisateursCache.length === 0) {
+    usersAdminList.innerHTML = `<li class="item"><div class="item-meta">Aucun compte utilisateur enregistré.</div></li>`;
+    return;
+  }
+
+  utilisateursCache.forEach((u) => {
+    const li = document.createElement("li");
+    li.className = "item";
+    li.innerHTML = `
+      <div>
+        <strong>${escapeHtml(u.nom)}</strong> — ${escapeHtml(u.email || "")}
+        <div class="item-meta">Service : ${escapeHtml(u.service || "—")}${u.matricule ? " | Matricule : " + escapeHtml(u.matricule) : ""}</div>
+      </div>
+      <span class="badge">${escapeHtml(ROLE_LABELS[u.role] || u.role)}</span>
+    `;
+    usersAdminList.appendChild(li);
+  });
+}
+
+onSnapshot(
+  utilisateursRef,
+  (snapshot) => {
+    utilisateursCache = snapshot.docs.map((d) => ({ id: d.id, ...d.data() }));
+    renderUtilisateursAdmin();
+  },
+  (err) => {
+    logSnapshotError("utilisateurs", err);
+  }
+);
+
+// Initialisation
 applySessionUI();
 
 // Service Worker PWA

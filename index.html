@@ -43,44 +43,89 @@
   </header>
 
   <main class="container">
-    <!-- ÉCRAN DE CONNEXION EN SESSION -->
+    <!-- PREMIÈRE PAGE : CONNEXION & CRÉATION DE COMPTE -->
     <section id="login-screen" class="card auth-card">
-      <h2>Connexion session Auravia</h2>
-      <p class="item-meta" style="margin-bottom: 14px;">
-        Identifiez-vous pour ouvrir votre session selon votre profil hospitalier.
-      </p>
-
-      <form id="login-form">
-        <div class="field">
-          <label for="login-nom">Nom / Identifiant</label>
-          <input id="login-nom" type="text" placeholder="Ex. Dr. Mansouri / Yassir / Ing. Belghiti" required />
-        </div>
-
-        <div class="field">
-          <label for="login-service">Service / Unité</label>
-          <input id="login-service" type="text" placeholder="Ex. Réanimation / Service Biomédical" />
-        </div>
-
-        <div class="field">
-          <label for="login-role">Rôle de session</label>
-          <select id="login-role" required>
-            <option value="SOIGNANT">Médecin / Soignant / Personnel hospitalier (Demandes uniquement)</option>
-            <option value="TECHNICIEN">Technicien biomédical (Accès opérationnel complet)</option>
-            <option value="ING_BIOMED">Ingénieur biomédical (Accès complet + Techniciens &amp; Admin)</option>
-          </select>
-        </div>
-
-        <button type="submit">Ouvrir la session</button>
-      </form>
-
-      <div class="quick-login-box">
-        <div class="item-meta"><strong>Accès rapide de test :</strong></div>
-        <div class="actions-row">
-          <button type="button" class="btn-secondary btn-small" data-quick-role="SOIGNANT|Dr. Soignant|Réanimation">Session Soignant / Médecin</button>
-          <button type="button" class="btn-secondary btn-small" data-quick-role="TECHNICIEN|Technicien Bio|Atelier Biomédical">Session Technicien</button>
-          <button type="button" class="btn-secondary btn-small" data-quick-role="ING_BIOMED|Ingénieur Biomédical|Direction Biomédicale">Session Ingénieur Bio</button>
-        </div>
+      <div class="auth-switch" role="tablist" aria-label="Authentification">
+        <button type="button" class="auth-tab-btn active" id="show-login-tab">Se connecter</button>
+        <button type="button" class="auth-tab-btn" id="show-register-tab">Créer un compte</button>
       </div>
+
+      <!-- FORMULAIRE DE CONNEXION (EMAIL + MOT DE PASSE UNIQUEMENT) -->
+      <div id="login-pane">
+        <h2>Connexion à votre espace</h2>
+        <p class="item-meta" style="margin-bottom: 14px;">
+          Entrez votre adresse email et votre mot de passe pour accéder directement à votre session.
+        </p>
+
+        <form id="login-form">
+          <div class="field">
+            <label for="login-email">Adresse email</label>
+            <input id="login-email" type="email" placeholder="exemple@hopital.ma" autocomplete="email" required />
+          </div>
+
+          <div class="field">
+            <label for="login-password">Mot de passe</label>
+            <input id="login-password" type="password" placeholder="Votre mot de passe" autocomplete="current-password" required />
+          </div>
+
+          <button type="submit" id="btn-login-submit">Se connecter</button>
+        </form>
+      </div>
+
+      <!-- FORMULAIRE D'INSCRIPTION (NOUVEAUX UTILISATEURS) -->
+      <div id="register-pane" style="display: none;">
+        <h2>Créer un compte utilisateur</h2>
+        <p class="item-meta" style="margin-bottom: 14px;">
+          Renseignez vos informations professionnelles une seule fois. Vos prochaines connexions se feront uniquement par email et mot de passe.
+        </p>
+
+        <form id="register-form">
+          <div class="field">
+            <label for="reg-nom">Nom complet</label>
+            <input id="reg-nom" type="text" placeholder="Ex. Dr. Sara Mansouri / Yassir Benali" required />
+          </div>
+
+          <div class="field">
+            <label for="reg-role">Profil / Rôle hospitalier</label>
+            <select id="reg-role" required>
+              <option value="SOIGNANT">Médecin / Soignant / Personnel hospitalier (Demandes d'intervention)</option>
+              <option value="TECHNICIEN">Technicien biomédical (Accès opérationnel complet)</option>
+              <option value="ING_BIOMED">Ingénieur biomédical (Accès complet + Administration)</option>
+            </select>
+          </div>
+
+          <div class="field">
+            <label for="reg-service">Service / Unité</label>
+            <input id="reg-service" type="text" placeholder="Ex. Réanimation / Urgences / Service Biomédical" required />
+          </div>
+
+          <div id="reg-biomed-fields" style="display: none;">
+            <div class="field">
+              <label for="reg-matricule">Matricule professionnel</label>
+              <input id="reg-matricule" type="text" placeholder="Ex. TECH-BIO-05" />
+            </div>
+
+            <div class="field" style="margin-top: 12px;">
+              <label for="reg-specialite">Spécialité biomédicale</label>
+              <input id="reg-specialite" type="text" placeholder="Ex. Réanimation, Imagerie, Bloc opératoire" />
+            </div>
+          </div>
+
+          <div class="field">
+            <label for="reg-email">Adresse email professionnelle</label>
+            <input id="reg-email" type="email" placeholder="exemple@hopital.ma" autocomplete="email" required />
+          </div>
+
+          <div class="field">
+            <label for="reg-password">Mot de passe (minimum 6 caractères)</label>
+            <input id="reg-password" type="password" minlength="6" placeholder="Choisissez un mot de passe" autocomplete="new-password" required />
+          </div>
+
+          <button type="submit" id="btn-register-submit">Créer mon compte et ouvrir ma session</button>
+        </form>
+      </div>
+
+      <p id="auth-error-msg" class="auth-error" style="display: none;"></p>
     </section>
 
     <!-- PORTAIL SOIGNANT / MÉDECIN / PERSONNEL HOSPITALIER (DEMANDES UNIQUEMENT) -->
@@ -98,7 +143,7 @@
 
           <div class="field">
             <label for="soignant-demandeur">Demandeur (nom &amp; service)</label>
-            <input id="soignant-demandeur" type="text" placeholder="Ex. Dr. El Amrani — Réanimation" required />
+            <input id="soignant-demandeur" type="text" required />
           </div>
 
           <div class="field">
@@ -327,7 +372,10 @@
       <!-- ONGLET 3 : ADMINISTRATION (INGÉNIEUR BIOMÉDICAL) -->
       <div id="tab-admin" class="tab-panel" data-role-min="ING_BIOMED">
         <section class="card">
-          <h2>Gestion des techniciens biomédicaux (<span id="tech-count">0</span>)</h2>
+          <h2>Techniciens biomédicaux (<span id="tech-count">0</span>)</h2>
+          <p class="item-meta" style="margin-bottom: 12px;">
+            Liste synchronisée avec les comptes techniciens inscrits et les ajouts manuels.
+          </p>
           <form id="technicien-form">
             <div class="field">
               <label for="tech-nom">Nom complet du technicien</label>
@@ -367,6 +415,11 @@
           </form>
 
           <ul id="service-admin-list" class="list" style="margin-top: 16px;"></ul>
+        </section>
+
+        <section class="card">
+          <h2>Comptes utilisateurs enregistrés (<span id="users-admin-count">0</span>)</h2>
+          <ul id="users-admin-list" class="list"></ul>
         </section>
       </div>
     </div>
