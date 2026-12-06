@@ -154,9 +154,15 @@ function showAuthError(msg) {
 
 function updateRegisterRoleFields() {
   const isBiomed = regRole.value === "TECHNICIEN" || regRole.value === "ING_BIOMED";
-  regBiomedFields.style.display = isBiomed ? "block" : "none";
+  if (regBiomedFields) {
+    regBiomedFields.style.display = isBiomed ? "block" : "none";
+  }
   if (regServiceField) {
-    regServiceField.style.display = isBiomed ? "none" : "flex";
+    if (isBiomed) {
+      regServiceField.style.setProperty("display", "none", "important");
+    } else {
+      regServiceField.style.removeProperty("display");
+    }
   }
   if (regService) {
     regService.required = !isBiomed;
@@ -178,11 +184,12 @@ showLoginTabBtn.addEventListener("click", () => {
 });
 
 showRegisterTabBtn.addEventListener("click", () => {
-  showRegisterTabBtn.classList.add("active");
   showLoginTabBtn.classList.remove("active");
+  showRegisterTabBtn.classList.add("active");
   loginPane.style.display = "none";
   registerPane.style.display = "block";
   showAuthError("");
+  updateRegisterRoleFields();
 });
 
 regRole.addEventListener("change", updateRegisterRoleFields);
