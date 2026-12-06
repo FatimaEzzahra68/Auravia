@@ -30,6 +30,146 @@ function escapeHtml(value) {
     .replaceAll("'", "&#39;");
 }
 
+function formatDateFr(isoString) {
+  if (!isoString) return "Non renseignée";
+  const d = new Date(isoString);
+  if (Number.isNaN(d.getTime())) return isoString;
+  return d.toLocaleString("fr-FR");
+}
+
+function buildReportText(ot, eq) {
+  const taches = Array.isArray(ot.taches) ? ot.taches : [];
+  const lignesTaches =
+    taches.length === 0
+      ? ["  - Aucune tâche enregistrée"]
+      : taches.map((t) => `  - [${t.realisee ? "X" : " "}] ${t.libelle}`);
+
+  return [
+    "==========================================",
+    "AURAVIA — RAPPORT D'INTERVENTION BIOMÉDICALE",
+    "==========================================",
+    `Numéro OT       : ${ot.numeroOT || "—"}`,
+    `Type            : ${ot.type || "—"}`,
+    `Statut OT       : ${ot.statut || "—"}`,
+    `Date création   : ${formatDateFr(ot.dateCreation)}`,
+    `Date clôture    : ${ot.dateCloture ? formatDateFr(ot.dateCloture) : "En cours"}`,
+    `Technicien      : ${ot.technicien || "Non assigné"}`,
+    "",
+    "--- ÉQUIPEMENT CONCERNÉ ---",
+    `Désignation     : ${eq?.designation || ot.equipementLabel || "—"}`,
+    `Code inventaire : ${eq?.codeInventaire || "—"}`,
+    `Marque / Modèle : ${eq?.marqueModele || "—"}`,
+    `N° de série     : ${eq?.numeroSerie || "Non renseigné"}`,
+    `Service         : ${eq?.serviceNom || "—"}`,
+    `Criticité       : ${eq?.criticite || "—"}`,
+    `État actuel     : ${eq?.statut || "OPERATIONNEL"}`,
+    "",
+    "--- OBJET / DESCRIPTION ---",
+    ot.titre || "—",
+    "",
+    "--- CHECKLIST DE MAINTENANCE ---",
+    ...lignesTaches,
+    "",
+    "--- COMPTE RENDU D'INTERVENTION ---",
+    ot.compteRendu || "Aucun compte rendu saisi pour le moment.",
+    "=========================================="
+  ].join("\n");
+}
+
+function openReportModal(otId) {
+  const ot = otsCache.find((o) => o.id === otId);
+  if (!ot) return;
+
+  const eq = equipementsCache.find((e) => e.id === ot.equipementId) || null;
+  const taches = Array.isArray(ot.taches) ? ot.taches : [];
+  const nbRealisees = taches.filter((t) => t.realisee).length;
+
+  const existante = document.getElementById("report-modal-backdrop");
+  if (existante) existante.remove();
+
+  const backdrop = document.createElement("div");
+  backdrop.id = "report-modal-backdrop";
+  backdrop.className = "report-modal-backdrop";
+
+  backdrop.innerHTML = `
+    <div class="report-modal" role="dialog" aria-modal="true" aria-labelledby="report-title">
+      <div class="report-header">
+        <div>
+          <h2 id="report-title">Rapport d'intervention — ${escapeHtml(ot.numeroOT)}</h2>
+          <div class="item-meta">Type : <strong>${escapeHtml(ot.type)}</strong> | Statut : <strong>${escapeHtml(ot.statut)}</strong></div>
+        </div>
+        <span class="badge ${ot.statut === "CLOTURE" ? "ok" : ""}">${escapeHtml(ot.statut)}</span>
+      </div>
+
+      <div class="report-meta-grid">
+        <div class="report-box"><strong>Équipement</strong><br>${escapeHtml(eq?.designation || ot.equipementLabel || "—")}</div>
+        <div class="report-box"><strong>Code inventaire</strong><br>${escapeHtml(eq?.codeInventaire || "—")}</div>
+        <div class="report-box"><strong>Service &amp; Criticité</strong><br>${escapeHtml(eq?.serviceNom || "—")} (${escapeHtml(eq?.criticite || "—")})</div>
+        <div class="report-box"><strong>N° de série</strong><br>${escapeHtml(eq?.numeroSerie || "Non renseigné")}</div>
+        <div class="report-box"><strong>Technicien</strong><br>${escapeHtml(ot.technicien || "Non assigné")}</div>
+        <div class="report-box"><strong>Dates</strong><br>Créé : ${escapeHtml(formatDateFr(ot.dateCreation))}<br>Clôturé : ${escapeHtml(ot.dateCloture ? formatDateFr(ot.dateCloture) : "En cours")}</div>
+      </div>
+
+      <div class="report-section">
+        <h3>Objet de l'intervention</h3>
+        <div class="report-box">${escapeHtml(ot.titre)}</div>
+      </div>
+
+      <div class="report-section">
+        <h3>Checklist de maintenance (${nbRealisees}/${taches.length})</h3>
+        ${
+          taches.length === 0
+            ? `<div class="item-meta">Aucune tâche enregistrée sur cet ordre de travail.</div>`
+            : `<ul class="report-task-list">${taches
+                .map(
+                  (t) =>
+                    `<li class="report-task-item"><strong>${t.realisee ? "[✓]" : "[ ]"}</strong> ${escapeHtml(t.libelle)} — <em>${t.realisee ? "Réalisée" : "Non réalisée"}</em></li>`
+                )
+                .join("")}</ul>`
+        }
+      </div>
+
+      <div class="report-section">
+        <h3>Compte rendu technique</h3>
+        <div class="report-box">${escapeHtml(ot.compteRendu || "Aucun compte rendu saisi pour le moment.")}</div>
+      </div>
+
+      <div class="actions-row report-no-print" style="margin-top: 18px;">
+        <button type="button" class="btn-secondary btn-small" id="btn-print-report">Imprimer / Enregistrer en PDF</button>
+        <button type="button" class="btn-secondary btn-small" id="btn-download-txt">Télécharger (.txt)</button>
+        <button type="button" class="btn-small btn-danger-soft" id="btn-close-report">Fermer</button>
+      </div>
+    </div>
+  `;
+
+  document.body.appendChild(backdrop);
+
+  document.getElementById("btn-close-report").addEventListener("click", () => {
+    backdrop.remove();
+  });
+
+  backdrop.addEventListener("click", (e) => {
+    if (e.target === backdrop) backdrop.remove();
+  });
+
+  document.getElementById("btn-print-report").addEventListener("click", () => {
+    window.print();
+  });
+
+  document.getElementById("btn-download-txt").addEventListener("click", () => {
+    const contenu = buildReportText(ot, eq);
+    const blob = new Blob([contenu], { type: "text/plain;charset=utf-8" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `Rapport-${ot.numeroOT || "OT"}.txt`;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    URL.revokeObjectURL(url);
+  });
+}
+
 // Navigation par onglets
 document.querySelectorAll(".tab-btn").forEach((btn) => {
   btn.addEventListener("click", () => {
@@ -524,7 +664,7 @@ demandeForm.addEventListener("submit", async (e) => {
   demandeForm.reset();
 });
 
-// 4. Ordres de travail -> checklist TacheMaintenance, clôture et remise opérationnelle sécurisée
+// 4. Ordres de travail -> checklist TacheMaintenance, rapport, clôture et remise opérationnelle sécurisée
 onSnapshot(
   otRef,
   (snapshot) => {
@@ -585,13 +725,22 @@ onSnapshot(
           }
         </div>
 
-        ${
-          !estCloture
-            ? `<div class="actions-row"><button type="button" class="btn-secondary" data-cloturer="${escapeHtml(ot.id)}">Clôturer l'OT</button></div>`
-            : ""
-        }
+        <div class="actions-row">
+          <button type="button" class="btn-secondary btn-small" data-open-report="${escapeHtml(ot.id)}">Rapport / Export</button>
+          ${
+            !estCloture
+              ? `<button type="button" class="btn-secondary btn-small" data-cloturer="${escapeHtml(ot.id)}">Clôturer l'OT</button>`
+              : ""
+          }
+        </div>
       `;
       otList.appendChild(li);
+    });
+
+    otList.querySelectorAll("[data-open-report]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        openReportModal(btn.dataset.openReport);
+      });
     });
 
     otList.querySelectorAll("[data-add-task-form]").forEach((tForm) => {
@@ -668,7 +817,6 @@ onSnapshot(
           dateCloture: new Date().toISOString()
         });
 
-        // Ne repasser l'équipement OPERATIONNEL que s'il n'a plus d'autre OT curatif en cours
         if (ot.equipementId) {
           const autresCuratifsOuverts = otsCache.filter(
             (autre) =>
