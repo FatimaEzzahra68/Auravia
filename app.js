@@ -2,24 +2,77 @@ import {
   collection,
   addDoc,
   updateDoc,
+  deleteDoc,
   doc,
   onSnapshot
 } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
 import { db } from "./firebase-config.js";
 
+const SESSION_KEY = "auravia_session_v1";
+
+const ROLE_LABELS = {
+  SOIGNANT: "Médecin / Soignant / Personnel",
+  TECHNICIEN: "Technicien biomédical",
+  ING_BIOMED: "Ingénieur biomédical"
+};
+
+const ROLE_LEVEL = {
+  SOIGNANT: 1,
+  TECHNICIEN: 2,
+  ING_BIOMED: 3
+};
+
 const equipementsRef = collection(db, "equipements");
 const preventifsRef = collection(db, "plansPreventifs");
 const demandesRef = collection(db, "demandesIntervention");
 const otRef = collection(db, "ordresTravail");
+const techniciensRef = collection(db, "techniciens");
+const servicesAdminRef = collection(db, "servicesHospitaliers");
 
 let equipementsCache = [];
 let plansCache = [];
 let demandesCache = [];
 let otsCache = [];
+let techniciensCache = [];
+let servicesAdminCache = [];
+
 let equipementSelectionneId = null;
 let editionFicheOuverte = false;
 let filtreStatut = "TOUS";
 let filtreService = "TOUS";
+
+let currentSession = loadSession();
+
+function loadSession() {
+  try {
+    const raw = sessionStorage.getItem(SESSION_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw);
+    if (!parsed?.role || !ROLE_LEVEL[parsed.role]) return null;
+    return parsed;
+  } catch {
+    return null;
+  }
+}
+
+function saveSession(sessionObj) {
+  currentSession = sessionObj;
+  sessionStorage.setItem(SESSION_KEY, JSON.stringify(sessionObj));
+  applySessionUI();
+}
+
+function clearSession() {
+  currentSession = null;
+  sessionStorage.removeItem(SESSION_KEY);
+  equipementSelectionneId = null;
+  editionFicheOuverte = false;
+  applySessionUI();
+}
+
+function hasMinRole(minRole) {
+  if (!currentSession) return false;
+  return (ROLE_LEVEL[currentSession.role] || 0) >= (ROLE_LEVEL[minRole] || 0);
+}
 
 function escapeHtml(value) {
   return String(value ?? "")
@@ -37,6 +90,152 @@ function formatDateFr(isoString) {
   return d.toLocaleString("fr-FR");
 }
 
+// Éléments DOM — Session & Portails
+const loginScreen = document.getElementById("login-screen");
+const loginForm = document.getElementById("login-form");
+const loginNom = document.getElementById("login-nom");
+const loginService = document.getElementById("login-service");
+const loginRole = document.getElementById("login-role");
+
+const sessionBar = document.getElementById("session-bar");
+const sessionUserLabel = document.getElementById("session-user-label");
+const sessionRoleBadge = document.getElementById("session-role-badge");
+const btnLogout = document.getElementById("btn-logout");
+
+const mainNav = document.getElementById("main-nav");
+const portalSoignant = document.getElementById("portal-soignant");
+const appWorkspace = document.getElementById("app-workspace");
+
+const soignantForm = document.getElementById("soignant-demande-form");
+const soignantEqSelect = document.getElementById("soignant-equipement");
+const soignantDemandeur = document.getElementById("soignant-demandeur");
+const soignantPriorite = document.getElementById("soignant-priorite");
+const soignantDesc = document.getElementById("soignant-desc");
+const soignantFeedback = document.getElementById("soignant-feedback");
+
+function applySessionUI() {
+  if (!currentSession) {
+    loginScreen.style.display = "block";
+    portalSoignant.style.display = "none";
+    appWorkspace.style.display = "none";
+    sessionBar.style.display = "none";
+    mainNav.style.display = "none";
+    return;
+  }
+
+  loginScreen.style.display = "none";
+  sessionBar.style.display = "flex";
+  sessionUserLabel.textContent = `${currentSession.nom}${currentSession.service ? " — " + currentSession.service : ""}`;
+  sessionRoleBadge.textContent = ROLE_LABELS[currentSession.role] || currentSession.role;
+
+  if (currentSession.role === "SOIGNANT") {
+    portalSoignant.style.display = "block";
+    appWorkspace.style.display = "none";
+    mainNav.style.display = "none";
+    if (soignantDemandeur && !soignantDemandeur.value) {
+      soignantDemandeur.value = currentSession.service
+        ? `${currentSession.nom} — ${currentSession.service}`
+        : currentSession.nom;
+    }
+    refreshEquipementSelects(equipementsCache);
+    return;
+  }
+
+  // TECHNICIEN ou ING_BIOMED
+  portalSoignant.style.display = "none";
+  appWorkspace.style.display = "grid";
+  mainNav.style.display = "flex";
+
+  document.querySelectorAll("#main-nav .tab-btn").forEach((btn) => {
+    const reqRole = btn.dataset.roleMin || "TECHNICIEN";
+    btn.style.display = hasMinRole(reqRole) ? "" : "none";
+  });
+
+  const activeTabBtn = document.querySelector("#main-nav .tab-btn.active");
+  if (!activeTabBtn || activeTabBtn.style.display === "none") {
+    const fallbackBtn = document.querySelector('#main-nav .tab-btn[data-tab="parc"]');
+    if (fallbackBtn) fallbackBtn.click();
+  }
+
+  renderEquipements(equipementsCache);
+  renderTechniciens();
+  renderServicesAdmin();
+}
+
+loginForm.addEventListener("submit", (e) => {
+  e.preventDefault();
+  saveSession({
+    nom: loginNom.value.trim(),
+    service: loginService.value.trim(),
+    role: loginRole.value,
+    loginAt: new Date().toISOString()
+  });
+  loginForm.reset();
+});
+
+document.querySelectorAll("[data-quick-role]").forEach((btn) => {
+  btn.addEventListener("click", () => {
+    const [role, nom, service] = btn.dataset.quickRole.split("|");
+    saveSession({
+      role,
+      nom,
+      service,
+      loginAt: new Date().toISOString()
+    });
+  });
+});
+
+btnLogout.addEventListener("click", () => {
+  clearSession();
+});
+
+// Navigation par onglets
+document.querySelectorAll(".tab-btn").forEach((btn) => {
+  btn.addEventListener("click", () => {
+    const reqRole = btn.dataset.roleMin || "TECHNICIEN";
+    if (!hasMinRole(reqRole)) return;
+    document.querySelectorAll(".tab-btn").forEach((b) => b.classList.remove("active"));
+    document.querySelectorAll(".tab-panel").forEach((p) => p.classList.remove("active"));
+    btn.classList.add("active");
+    document.getElementById(`tab-${btn.dataset.tab}`).classList.add("active");
+  });
+});
+
+// Éléments DOM — Parc, OT & Admin
+const eqForm = document.getElementById("equipement-form");
+const eqList = document.getElementById("equipement-list");
+const eqCount = document.getElementById("count");
+const statusMsg = document.getElementById("status-msg");
+const ficheCard = document.getElementById("fiche-equipement-card");
+const prevEqSelect = document.getElementById("prev-equipement");
+const demandeEqSelect = document.getElementById("demande-equipement");
+const filterServiceSelect = document.getElementById("filter-service");
+const servicesDatalist = document.getElementById("services-datalist");
+
+const kpiTotal = document.getElementById("kpi-total");
+const kpiOk = document.getElementById("kpi-ok");
+const kpiPanne = document.getElementById("kpi-panne");
+const kpiOtOuverts = document.getElementById("kpi-ot-ouverts");
+
+const prevForm = document.getElementById("preventif-form");
+const prevList = document.getElementById("preventif-list");
+
+const demandeForm = document.getElementById("demande-form");
+const demandeList = document.getElementById("demande-list");
+const demandeCount = document.getElementById("demande-count");
+
+const otList = document.getElementById("ot-list");
+const otCount = document.getElementById("ot-count");
+
+const techForm = document.getElementById("technicien-form");
+const techList = document.getElementById("technicien-list");
+const techCount = document.getElementById("tech-count");
+
+const serviceAdminForm = document.getElementById("service-admin-form");
+const serviceAdminList = document.getElementById("service-admin-list");
+const serviceAdminCount = document.getElementById("service-admin-count");
+
+// Rapport d'intervention
 function buildReportText(ot, eq) {
   const taches = Array.isArray(ot.taches) ? ot.taches : [];
   const lignesTaches =
@@ -77,6 +276,7 @@ function buildReportText(ot, eq) {
 }
 
 function openReportModal(otId) {
+  if (!hasMinRole("TECHNICIEN")) return;
   const ot = otsCache.find((o) => o.id === otId);
   if (!ot) return;
 
@@ -170,41 +370,6 @@ function openReportModal(otId) {
   });
 }
 
-// Navigation par onglets
-document.querySelectorAll(".tab-btn").forEach((btn) => {
-  btn.addEventListener("click", () => {
-    document.querySelectorAll(".tab-btn").forEach((b) => b.classList.remove("active"));
-    document.querySelectorAll(".tab-panel").forEach((p) => p.classList.remove("active"));
-    btn.classList.add("active");
-    document.getElementById(`tab-${btn.dataset.tab}`).classList.add("active");
-  });
-});
-
-// Éléments DOM
-const eqForm = document.getElementById("equipement-form");
-const eqList = document.getElementById("equipement-list");
-const eqCount = document.getElementById("count");
-const statusMsg = document.getElementById("status-msg");
-const ficheCard = document.getElementById("fiche-equipement-card");
-const prevEqSelect = document.getElementById("prev-equipement");
-const demandeEqSelect = document.getElementById("demande-equipement");
-const filterServiceSelect = document.getElementById("filter-service");
-
-const kpiTotal = document.getElementById("kpi-total");
-const kpiOk = document.getElementById("kpi-ok");
-const kpiPanne = document.getElementById("kpi-panne");
-const kpiOtOuverts = document.getElementById("kpi-ot-ouverts");
-
-const prevForm = document.getElementById("preventif-form");
-const prevList = document.getElementById("preventif-list");
-
-const demandeForm = document.getElementById("demande-form");
-const demandeList = document.getElementById("demande-list");
-const demandeCount = document.getElementById("demande-count");
-
-const otList = document.getElementById("ot-list");
-const otCount = document.getElementById("ot-count");
-
 // Filtres
 document.querySelectorAll("[data-filter-statut]").forEach((pill) => {
   pill.addEventListener("click", () => {
@@ -223,8 +388,17 @@ if (filterServiceSelect) {
 }
 
 function updateServiceFilterOptions(items) {
+  const servicesFromEq = items.map((eq) => eq.serviceNom).filter(Boolean);
+  const servicesFromAdmin = servicesAdminCache.map((s) => s.nom).filter(Boolean);
+  const services = [...new Set([...servicesAdminCache.map((s) => s.nom), ...servicesFromEq, ...servicesFromAdmin].filter(Boolean))];
+
+  if (servicesDatalist) {
+    servicesDatalist.innerHTML = services
+      .map((srv) => `<option value="${escapeHtml(srv)}"></option>`)
+      .join("");
+  }
+
   if (!filterServiceSelect) return;
-  const services = [...new Set(items.map((eq) => eq.serviceNom).filter(Boolean))];
   const valeurActuelle = services.includes(filtreService) ? filtreService : "TOUS";
   filtreService = valeurActuelle;
 
@@ -267,12 +441,16 @@ function refreshEquipementSelects(items) {
           )
           .join("");
 
-  prevEqSelect.innerHTML = optionsHtml;
-  demandeEqSelect.innerHTML = optionsHtml;
+  if (prevEqSelect) prevEqSelect.innerHTML = optionsHtml;
+  if (demandeEqSelect) demandeEqSelect.innerHTML = optionsHtml;
+  if (soignantEqSelect) soignantEqSelect.innerHTML = optionsHtml;
 }
 
 function renderFicheEquipement() {
-  if (!ficheCard) return;
+  if (!ficheCard || !hasMinRole("TECHNICIEN")) {
+    if (ficheCard) ficheCard.style.display = "none";
+    return;
+  }
 
   if (!equipementSelectionneId) {
     ficheCard.style.display = "none";
@@ -423,6 +601,8 @@ function renderEquipements(items) {
   updateServiceFilterOptions(items);
   updateDashboardKpis();
 
+  if (!hasMinRole("TECHNICIEN") || !eqList) return;
+
   const filtres = items.filter((eq) => {
     const etatEq = eq.statut || "OPERATIONNEL";
     const matchStatut = filtreStatut === "TOUS" || etatEq === filtreStatut;
@@ -473,13 +653,38 @@ function renderEquipements(items) {
   renderFicheEquipement();
 }
 
+// Soumission de demande depuis le portail Soignant / Médecin / Personnel
+soignantForm.addEventListener("submit", async (e) => {
+  e.preventDefault();
+  if (!currentSession) return;
+  const eqId = soignantEqSelect.value;
+  const eqLabel = soignantEqSelect.options[soignantEqSelect.selectedIndex]?.text || "";
+  if (!eqId) return;
+
+  await addDoc(demandesRef, {
+    equipementId: eqId,
+    equipementLabel: eqLabel,
+    demandeur: soignantDemandeur.value.trim(),
+    priorite: soignantPriorite.value,
+    descriptionPanne: soignantDesc.value.trim(),
+    statut: "NOUVELLE",
+    creeParRole: currentSession.role,
+    dateCreation: new Date().toISOString()
+  });
+
+  soignantDesc.value = "";
+  soignantFeedback.textContent = "Demande transmise au service biomédical.";
+});
+
 // 1. Équipements
 onSnapshot(
   equipementsRef,
   (snapshot) => {
     equipementsCache = snapshot.docs.map((d) => ({ id: d.id, ...d.data() }));
     renderEquipements(equipementsCache);
-    statusMsg.textContent = `Connecté à Firestore (${equipementsCache.length} équipement(s))`;
+    if (statusMsg) {
+      statusMsg.textContent = `Connecté à Firestore (${equipementsCache.length} équipement(s))`;
+    }
   },
   (err) => {
     logSnapshotError("equipements", err);
@@ -488,6 +693,7 @@ onSnapshot(
 
 eqForm.addEventListener("submit", async (e) => {
   e.preventDefault();
+  if (!hasMinRole("TECHNICIEN")) return;
   await addDoc(equipementsRef, {
     codeInventaire: document.getElementById("code-inventaire").value.trim(),
     designation: document.getElementById("designation").value.trim(),
@@ -502,11 +708,12 @@ eqForm.addEventListener("submit", async (e) => {
   eqForm.reset();
 });
 
-// 2. Plans préventifs -> génération OT préventif avec checklist standard pré-remplie
+// 2. Plans préventifs
 onSnapshot(
   preventifsRef,
   (snapshot) => {
     plansCache = snapshot.docs.map((d) => ({ id: d.id, ...d.data() }));
+    if (!hasMinRole("TECHNICIEN")) return;
     prevList.innerHTML = "";
 
     plansCache.forEach((plan) => {
@@ -530,8 +737,12 @@ onSnapshot(
         const plan = plansCache.find((p) => p.id === btn.dataset.genOt);
         if (!plan) return;
 
+        const defaultTech =
+          currentSession?.role === "TECHNICIEN"
+            ? currentSession.nom
+            : techniciensCache[0]?.nom || "Technicien biomédical";
         const technicien =
-          prompt("Technicien biomédical assigné à cet OT préventif :", "Technicien biomédical") ||
+          prompt("Technicien biomédical assigné à cet OT préventif :", defaultTech) ||
           "Non assigné";
         const baseId = Date.now();
 
@@ -564,6 +775,7 @@ onSnapshot(
 
 prevForm.addEventListener("submit", async (e) => {
   e.preventDefault();
+  if (!hasMinRole("TECHNICIEN")) return;
   const eqId = prevEqSelect.value;
   const eqLabel = prevEqSelect.options[prevEqSelect.selectedIndex]?.text || "";
   if (!eqId) return;
@@ -579,11 +791,12 @@ prevForm.addEventListener("submit", async (e) => {
   prevForm.reset();
 });
 
-// 3. Demandes d'intervention -> création d'un OT curatif avec technicien assigné
+// 3. Demandes d'intervention
 onSnapshot(
   demandesRef,
   (snapshot) => {
     demandesCache = snapshot.docs.map((d) => ({ id: d.id, ...d.data() }));
+    if (!hasMinRole("TECHNICIEN")) return;
     demandeList.innerHTML = "";
     demandeCount.textContent = demandesCache.length;
 
@@ -610,8 +823,12 @@ onSnapshot(
         const dem = demandesCache.find((d) => d.id === btn.dataset.createOt);
         if (!dem) return;
 
+        const defaultTech =
+          currentSession?.role === "TECHNICIEN"
+            ? currentSession.nom
+            : techniciensCache[0]?.nom || "Technicien biomédical";
         const technicien =
-          prompt("Technicien biomédical assigné à cette intervention :", "Technicien biomédical") ||
+          prompt("Technicien biomédical assigné à cette intervention :", defaultTech) ||
           "Non assigné";
 
         await addDoc(otRef, {
@@ -648,6 +865,7 @@ onSnapshot(
 
 demandeForm.addEventListener("submit", async (e) => {
   e.preventDefault();
+  if (!hasMinRole("TECHNICIEN")) return;
   const eqId = demandeEqSelect.value;
   const eqLabel = demandeEqSelect.options[demandeEqSelect.selectedIndex]?.text || "";
   if (!eqId) return;
@@ -659,19 +877,21 @@ demandeForm.addEventListener("submit", async (e) => {
     priorite: document.getElementById("demande-priorite").value,
     descriptionPanne: document.getElementById("demande-desc").value.trim(),
     statut: "NOUVELLE",
+    creeParRole: currentSession?.role || "TECHNICIEN",
     dateCreation: new Date().toISOString()
   });
   demandeForm.reset();
 });
 
-// 4. Ordres de travail -> checklist TacheMaintenance, rapport, clôture et remise opérationnelle sécurisée
+// 4. Ordres de travail
 onSnapshot(
   otRef,
   (snapshot) => {
     otsCache = snapshot.docs.map((d) => ({ id: d.id, ...d.data() }));
+    updateDashboardKpis();
+    if (!hasMinRole("TECHNICIEN")) return;
     otList.innerHTML = "";
     otCount.textContent = otsCache.length;
-    updateDashboardKpis();
 
     otsCache.forEach((ot) => {
       const estCloture = ot.statut === "CLOTURE";
@@ -841,6 +1061,115 @@ onSnapshot(
     logSnapshotError("ordresTravail", err);
   }
 );
+
+// 5. Administration : Techniciens biomédicaux
+function renderTechniciens() {
+  if (!hasMinRole("ING_BIOMED") || !techList) return;
+  techCount.textContent = techniciensCache.length;
+  techList.innerHTML = "";
+
+  if (techniciensCache.length === 0) {
+    techList.innerHTML = `<li class="item"><div class="item-meta">Aucun technicien enregistré.</div></li>`;
+    return;
+  }
+
+  techniciensCache.forEach((tech) => {
+    const li = document.createElement("li");
+    li.className = "item";
+    li.innerHTML = `
+      <div>
+        <strong>${escapeHtml(tech.nom)}</strong> (${escapeHtml(tech.matricule)})
+        <div class="item-meta">Spécialité : ${escapeHtml(tech.specialite)}</div>
+      </div>
+      <button type="button" class="btn-small btn-danger-soft" data-del-tech="${escapeHtml(tech.id)}">Retirer</button>
+    `;
+    techList.appendChild(li);
+  });
+
+  techList.querySelectorAll("[data-del-tech]").forEach((btn) => {
+    btn.addEventListener("click", async () => {
+      await deleteDoc(doc(db, "techniciens", btn.dataset.delTech));
+    });
+  });
+}
+
+onSnapshot(
+  techniciensRef,
+  (snapshot) => {
+    techniciensCache = snapshot.docs.map((d) => ({ id: d.id, ...d.data() }));
+    renderTechniciens();
+  },
+  (err) => {
+    logSnapshotError("techniciens", err);
+  }
+);
+
+techForm.addEventListener("submit", async (e) => {
+  e.preventDefault();
+  if (!hasMinRole("ING_BIOMED")) return;
+  await addDoc(techniciensRef, {
+    nom: document.getElementById("tech-nom").value.trim(),
+    matricule: document.getElementById("tech-matricule").value.trim(),
+    specialite: document.getElementById("tech-specialite").value.trim()
+  });
+  techForm.reset();
+});
+
+// 6. Administration : Éléments administratifs (Services hospitaliers)
+function renderServicesAdmin() {
+  updateServiceFilterOptions(equipementsCache);
+  if (!hasMinRole("ING_BIOMED") || !serviceAdminList) return;
+  serviceAdminCount.textContent = servicesAdminCache.length;
+  serviceAdminList.innerHTML = "";
+
+  if (servicesAdminCache.length === 0) {
+    serviceAdminList.innerHTML = `<li class="item"><div class="item-meta">Aucun service administratif enregistré.</div></li>`;
+    return;
+  }
+
+  servicesAdminCache.forEach((srv) => {
+    const li = document.createElement("li");
+    li.className = "item";
+    li.innerHTML = `
+      <div>
+        <strong>${escapeHtml(srv.nom)}</strong>
+        <div class="item-meta">Responsable : ${escapeHtml(srv.responsable || "Non précisé")}</div>
+      </div>
+      <button type="button" class="btn-small btn-danger-soft" data-del-srv="${escapeHtml(srv.id)}">Retirer</button>
+    `;
+    serviceAdminList.appendChild(li);
+  });
+
+  serviceAdminList.querySelectorAll("[data-del-srv]").forEach((btn) => {
+    btn.addEventListener("click", async () => {
+      await deleteDoc(doc(db, "servicesHospitaliers", btn.dataset.delSrv));
+    });
+  });
+}
+
+onSnapshot(
+  servicesAdminRef,
+  (snapshot) => {
+    servicesAdminCache = snapshot.docs.map((d) => ({ id: d.id, ...d.data() }));
+    renderServicesAdmin();
+  },
+  (err) => {
+    logSnapshotError("servicesHospitaliers", err);
+  }
+);
+
+serviceAdminForm.addEventListener("submit", async (e) => {
+  e.preventDefault();
+  if (!hasMinRole("ING_BIOMED")) return;
+  await addDoc(servicesAdminRef, {
+    nom: document.getElementById("admin-service-nom").value.trim(),
+    responsable: document.getElementById("admin-service-responsable").value.trim()
+  });
+  serviceAdminForm.reset();
+});
+
+// Initialisation de l'interface selon la session active
+applySessionUI();
 
 // Service Worker PWA
 if ("serviceWorker" in navigator) {

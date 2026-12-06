@@ -11,200 +11,99 @@
 </head>
 <body>
   <header class="topbar">
-    <div class="brand-row">
-      <svg class="brand-illustration" viewBox="0 0 64 64" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
-        <rect x="6" y="10" width="52" height="36" rx="6" fill="#ece9fa" stroke="#2b2640" stroke-width="3"/>
-        <rect x="12" y="16" width="40" height="24" rx="3" fill="#2b2640"/>
-        <polyline points="15,29 22,29 26,21 31,36 36,25 40,29 49,29" stroke="#38d9a9" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>
-        <rect x="26" y="46" width="12" height="5" fill="#4e449c"/>
-        <line x1="18" y1="53" x2="46" y2="53" stroke="#2b2640" stroke-width="3.5" stroke-linecap="round"/>
-      </svg>
-      <div>
-        <h1>Auravia</h1>
-        <p>Suivi biomédical des équipements, demandes et ordres de travail</p>
+    <div class="topbar-inner">
+      <div class="brand-row">
+        <svg class="brand-illustration" viewBox="0 0 64 64" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+          <rect x="6" y="10" width="52" height="36" rx="6" fill="#ece9fa" stroke="#2b2640" stroke-width="3"/>
+          <rect x="12" y="16" width="40" height="24" rx="3" fill="#2b2640"/>
+          <polyline points="15,29 22,29 26,21 31,36 36,25 40,29 49,29" stroke="#38d9a9" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>
+          <rect x="26" y="46" width="12" height="5" fill="#4e449c"/>
+          <line x1="18" y1="53" x2="46" y2="53" stroke="#2b2640" stroke-width="3.5" stroke-linecap="round"/>
+        </svg>
+        <div>
+          <h1>Auravia</h1>
+          <p>Suivi biomédical des équipements, demandes et ordres de travail</p>
+        </div>
+      </div>
+
+      <div id="session-bar" class="session-bar" style="display: none;">
+        <div class="session-info">
+          <span id="session-user-label"></span>
+          <span id="session-role-badge" class="session-badge"></span>
+        </div>
+        <button type="button" id="btn-logout" class="btn-logout">Déconnexion</button>
       </div>
     </div>
-    <nav class="tabs" aria-label="Navigation Auravia">
-      <button type="button" class="tab-btn active" data-tab="parc">Parc &amp; Préventif</button>
-      <button type="button" class="tab-btn" data-tab="ot">Demandes &amp; Ordres de travail</button>
+
+    <nav id="main-nav" class="tabs" aria-label="Navigation Auravia" style="display: none;">
+      <button type="button" class="tab-btn active" data-tab="parc" data-role-min="TECHNICIEN">Parc &amp; Préventif</button>
+      <button type="button" class="tab-btn" data-tab="ot" data-role-min="TECHNICIEN">Demandes &amp; Ordres de travail</button>
+      <button type="button" class="tab-btn" data-tab="admin" data-role-min="ING_BIOMED">Administration</button>
     </nav>
   </header>
 
   <main class="container">
-    <!-- ONGLET 1 : PARC EQUIPEMENTS & PLANS PREVENTIFS -->
-    <div id="tab-parc" class="tab-panel active">
-      <section class="card">
-        <h2>Tableau de bord biomédical</h2>
-        <div class="kpi-grid">
-          <div class="kpi-card">
-            <svg class="kpi-icon" viewBox="0 0 36 36" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
-              <circle cx="18" cy="18" r="16" fill="#ece9fa"/>
-              <rect x="9" y="10" width="18" height="12" rx="2" stroke="#4e449c" stroke-width="2.2"/>
-              <line x1="14" y1="26" x2="22" y2="26" stroke="#4e449c" stroke-width="2.2" stroke-linecap="round"/>
-            </svg>
-            <div>
-              <div id="kpi-total" class="kpi-value">0</div>
-              <div class="kpi-label">Équipements</div>
-            </div>
-          </div>
+    <!-- ÉCRAN DE CONNEXION EN SESSION -->
+    <section id="login-screen" class="card auth-card">
+      <h2>Connexion session Auravia</h2>
+      <p class="item-meta" style="margin-bottom: 14px;">
+        Identifiez-vous pour ouvrir votre session selon votre profil hospitalier.
+      </p>
 
-          <div class="kpi-card">
-            <svg class="kpi-icon" viewBox="0 0 36 36" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
-              <circle cx="18" cy="18" r="16" fill="#e1f5ee"/>
-              <path d="M11.5 18.5L16 23L25 13.5" stroke="#0f6e56" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
-            </svg>
-            <div>
-              <div id="kpi-ok" class="kpi-value">0</div>
-              <div class="kpi-label">Opérationnels</div>
-            </div>
-          </div>
-
-          <div class="kpi-card">
-            <svg class="kpi-icon" viewBox="0 0 36 36" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
-              <circle cx="18" cy="18" r="16" fill="#fde8e8"/>
-              <path d="M18 10L26.5 24.5H9.5L18 10Z" stroke="#9b1c1c" stroke-width="2.2" stroke-linejoin="round"/>
-              <line x1="18" y1="15" x2="18" y2="19.5" stroke="#9b1c1c" stroke-width="2.2" stroke-linecap="round"/>
-              <circle cx="18" cy="22.2" r="1.2" fill="#9b1c1c"/>
-            </svg>
-            <div>
-              <div id="kpi-panne" class="kpi-value">0</div>
-              <div class="kpi-label">En panne</div>
-            </div>
-          </div>
-
-          <div class="kpi-card">
-            <svg class="kpi-icon" viewBox="0 0 36 36" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
-              <circle cx="18" cy="18" r="16" fill="#fff4e5"/>
-              <circle cx="18" cy="18" r="6" stroke="#b45309" stroke-width="2.2"/>
-              <path d="M18 9V11.5M18 24.5V27M9 18H11.5M24.5 18H27" stroke="#b45309" stroke-width="2.2" stroke-linecap="round"/>
-            </svg>
-            <div>
-              <div id="kpi-ot-ouverts" class="kpi-value">0</div>
-              <div class="kpi-label">OT en cours</div>
-            </div>
-          </div>
+      <form id="login-form">
+        <div class="field">
+          <label for="login-nom">Nom / Identifiant</label>
+          <input id="login-nom" type="text" placeholder="Ex. Dr. Mansouri / Yassir / Ing. Belghiti" required />
         </div>
-      </section>
 
-      <section class="card">
-        <h2>Ajouter un équipement</h2>
-        <form id="equipement-form">
-          <div class="field">
-            <label for="code-inventaire">Code inventaire</label>
-            <input id="code-inventaire" type="text" placeholder="Ex. EQ-REA-01" required />
-          </div>
+        <div class="field">
+          <label for="login-service">Service / Unité</label>
+          <input id="login-service" type="text" placeholder="Ex. Réanimation / Service Biomédical" />
+        </div>
 
-          <div class="field">
-            <label for="designation">Désignation</label>
-            <input id="designation" type="text" placeholder="Ex. Moniteur multiparamétrique" required />
-          </div>
-
-          <div class="field">
-            <label for="marque-modele">Marque / Modèle</label>
-            <input id="marque-modele" type="text" placeholder="Ex. Nihon Kohden Vismo" required />
-          </div>
-
-          <div class="field">
-            <label for="numero-serie">Numéro de série</label>
-            <input id="numero-serie" type="text" placeholder="Ex. SN-884920" />
-          </div>
-
-          <div class="field">
-            <label for="date-mise-service">Date de mise en service</label>
-            <input id="date-mise-service" type="date" />
-          </div>
-
-          <div class="field">
-            <label for="service-nom">Service hospitalier</label>
-            <input id="service-nom" type="text" placeholder="Ex. Réanimation" required />
-          </div>
-
-          <div class="field">
-            <label for="criticite">Criticité</label>
-            <select id="criticite">
-              <option value="ELEVEE">Élevée</option>
-              <option value="MOYENNE" selected>Moyenne</option>
-              <option value="FAIBLE">Faible</option>
-            </select>
-          </div>
-
-          <button type="submit">Enregistrer l'équipement</button>
-        </form>
-      </section>
-
-      <section id="fiche-equipement-card" class="card detail-card" style="display: none;"></section>
-
-      <section class="card">
-        <h2>Parc d'équipements (<span id="count">0</span>)</h2>
-        <p id="status-msg" class="item-meta" style="margin-bottom: 10px;"></p>
-
-        <div class="filters-bar">
-          <div class="filter-pills" role="group" aria-label="Filtrer par état">
-            <button type="button" class="filter-pill active" data-filter-statut="TOUS">Tous</button>
-            <button type="button" class="filter-pill" data-filter-statut="OPERATIONNEL">Opérationnels</button>
-            <button type="button" class="filter-pill" data-filter-statut="EN_PANNE">En panne</button>
-          </div>
-
-          <select id="filter-service" class="filter-select" aria-label="Filtrer par service">
-            <option value="TOUS">Tous les services</option>
+        <div class="field">
+          <label for="login-role">Rôle de session</label>
+          <select id="login-role" required>
+            <option value="SOIGNANT">Médecin / Soignant / Personnel hospitalier (Demandes uniquement)</option>
+            <option value="TECHNICIEN">Technicien biomédical (Accès opérationnel complet)</option>
+            <option value="ING_BIOMED">Ingénieur biomédical (Accès complet + Techniciens &amp; Admin)</option>
           </select>
         </div>
 
-        <ul id="equipement-list" class="list"></ul>
-      </section>
+        <button type="submit">Ouvrir la session</button>
+      </form>
 
+      <div class="quick-login-box">
+        <div class="item-meta"><strong>Accès rapide de test :</strong></div>
+        <div class="actions-row">
+          <button type="button" class="btn-secondary btn-small" data-quick-role="SOIGNANT|Dr. Soignant|Réanimation">Session Soignant / Médecin</button>
+          <button type="button" class="btn-secondary btn-small" data-quick-role="TECHNICIEN|Technicien Bio|Atelier Biomédical">Session Technicien</button>
+          <button type="button" class="btn-secondary btn-small" data-quick-role="ING_BIOMED|Ingénieur Biomédical|Direction Biomédicale">Session Ingénieur Bio</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- PORTAIL SOIGNANT / MÉDECIN / PERSONNEL HOSPITALIER (DEMANDES UNIQUEMENT) -->
+    <div id="portal-soignant" style="display: none;">
       <section class="card">
-        <h2>Planification préventive</h2>
-        <form id="preventif-form">
+        <h2>Portail Personnel Hospitalier — Nouvelle demande d'intervention</h2>
+        <p class="item-meta" style="margin-bottom: 14px;">
+          Signalez une panne ou une anomalie sur un équipement biomédical. Votre demande est transmise directement au service biomédical.
+        </p>
+        <form id="soignant-demande-form">
           <div class="field">
-            <label for="prev-equipement">Équipement concerné</label>
-            <select id="prev-equipement" required></select>
+            <label for="soignant-equipement">Équipement concerné</label>
+            <select id="soignant-equipement" required></select>
           </div>
 
           <div class="field">
-            <label for="prev-titre">Titre du plan préventif</label>
-            <input id="prev-titre" type="text" placeholder="Ex. Contrôle sécurité électrique & calibration" required />
+            <label for="soignant-demandeur">Demandeur (nom &amp; service)</label>
+            <input id="soignant-demandeur" type="text" placeholder="Ex. Dr. El Amrani — Réanimation" required />
           </div>
 
           <div class="field">
-            <label for="prev-periodicite">Périodicité</label>
-            <select id="prev-periodicite">
-              <option value="MENSUELLE">Mensuelle</option>
-              <option value="TRIMESTRIELLE" selected>Trimestrielle</option>
-              <option value="SEMESTRIELLE">Semestrielle</option>
-            </select>
-          </div>
-
-          <div class="field">
-            <label for="prev-echeance">Prochaine échéance</label>
-            <input id="prev-echeance" type="date" required />
-          </div>
-
-          <button type="submit">Créer le plan préventif</button>
-        </form>
-
-        <ul id="preventif-list" class="list" style="margin-top: 16px;"></ul>
-      </section>
-    </div>
-
-    <!-- ONGLET 2 : DEMANDES D'INTERVENTION & ORDRES DE TRAVAIL -->
-    <div id="tab-ot" class="tab-panel">
-      <section class="card">
-        <h2>Nouvelle demande d'intervention (panne / anomalie)</h2>
-        <form id="demande-form">
-          <div class="field">
-            <label for="demande-equipement">Équipement en panne ou anomalie</label>
-            <select id="demande-equipement" required></select>
-          </div>
-
-          <div class="field">
-            <label for="demande-demandeur">Demandeur (service / nom)</label>
-            <input id="demande-demandeur" type="text" placeholder="Ex. Major Réanimation" required />
-          </div>
-
-          <div class="field">
-            <label for="demande-priorite">Priorité</label>
-            <select id="demande-priorite">
+            <label for="soignant-priorite">Priorité</label>
+            <select id="soignant-priorite">
               <option value="URGENTE">Urgente</option>
               <option value="NORMALE" selected>Normale</option>
               <option value="BASSE">Basse</option>
@@ -212,23 +111,264 @@
           </div>
 
           <div class="field">
-            <label for="demande-desc">Description du problème</label>
-            <input id="demande-desc" type="text" placeholder="Ex. Alarme SpO2 intermittente ou écran noir" required />
+            <label for="soignant-desc">Description de la panne ou anomalie</label>
+            <input id="soignant-desc" type="text" placeholder="Ex. Alarme SpO2 intermittente ou écran noir" required />
           </div>
 
-          <button type="submit">Envoyer la demande</button>
+          <button type="submit">Transmettre la demande</button>
         </form>
+        <p id="soignant-feedback" class="item-meta" style="margin-top: 10px;"></p>
       </section>
+    </div>
 
-      <section class="card">
-        <h2>Demandes d'intervention (<span id="demande-count">0</span>)</h2>
-        <ul id="demande-list" class="list"></ul>
-      </section>
+    <!-- APPLICATION PRINCIPALE (TECHNICIEN & INGÉNIEUR BIOMÉDICAL) -->
+    <div id="app-workspace" style="display: none;">
+      <!-- ONGLET 1 : PARC EQUIPEMENTS & PLANS PREVENTIFS -->
+      <div id="tab-parc" class="tab-panel active">
+        <section class="card">
+          <h2>Tableau de bord biomédical</h2>
+          <div class="kpi-grid">
+            <div class="kpi-card">
+              <svg class="kpi-icon" viewBox="0 0 36 36" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+                <circle cx="18" cy="18" r="16" fill="#ece9fa"/>
+                <rect x="9" y="10" width="18" height="12" rx="2" stroke="#4e449c" stroke-width="2.2"/>
+                <line x1="14" y1="26" x2="22" y2="26" stroke="#4e449c" stroke-width="2.2" stroke-linecap="round"/>
+              </svg>
+              <div>
+                <div id="kpi-total" class="kpi-value">0</div>
+                <div class="kpi-label">Équipements</div>
+              </div>
+            </div>
 
-      <section class="card">
-        <h2>Ordres de travail (<span id="ot-count">0</span>)</h2>
-        <ul id="ot-list" class="list"></ul>
-      </section>
+            <div class="kpi-card">
+              <svg class="kpi-icon" viewBox="0 0 36 36" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+                <circle cx="18" cy="18" r="16" fill="#e1f5ee"/>
+                <path d="M11.5 18.5L16 23L25 13.5" stroke="#0f6e56" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+              </svg>
+              <div>
+                <div id="kpi-ok" class="kpi-value">0</div>
+                <div class="kpi-label">Opérationnels</div>
+              </div>
+            </div>
+
+            <div class="kpi-card">
+              <svg class="kpi-icon" viewBox="0 0 36 36" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+                <circle cx="18" cy="18" r="16" fill="#fde8e8"/>
+                <path d="M18 10L26.5 24.5H9.5L18 10Z" stroke="#9b1c1c" stroke-width="2.2" stroke-linejoin="round"/>
+                <line x1="18" y1="15" x2="18" y2="19.5" stroke="#9b1c1c" stroke-width="2.2" stroke-linecap="round"/>
+                <circle cx="18" cy="22.2" r="1.2" fill="#9b1c1c"/>
+              </svg>
+              <div>
+                <div id="kpi-panne" class="kpi-value">0</div>
+                <div class="kpi-label">En panne</div>
+              </div>
+            </div>
+
+            <div class="kpi-card">
+              <svg class="kpi-icon" viewBox="0 0 36 36" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+                <circle cx="18" cy="18" r="16" fill="#fff4e5"/>
+                <circle cx="18" cy="18" r="6" stroke="#b45309" stroke-width="2.2"/>
+                <path d="M18 9V11.5M18 24.5V27M9 18H11.5M24.5 18H27" stroke="#b45309" stroke-width="2.2" stroke-linecap="round"/>
+              </svg>
+              <div>
+                <div id="kpi-ot-ouverts" class="kpi-value">0</div>
+                <div class="kpi-label">OT en cours</div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <section class="card">
+          <h2>Ajouter un équipement</h2>
+          <form id="equipement-form">
+            <div class="field">
+              <label for="code-inventaire">Code inventaire</label>
+              <input id="code-inventaire" type="text" placeholder="Ex. EQ-REA-01" required />
+            </div>
+
+            <div class="field">
+              <label for="designation">Désignation</label>
+              <input id="designation" type="text" placeholder="Ex. Moniteur multiparamétrique" required />
+            </div>
+
+            <div class="field">
+              <label for="marque-modele">Marque / Modèle</label>
+              <input id="marque-modele" type="text" placeholder="Ex. Nihon Kohden Vismo" required />
+            </div>
+
+            <div class="field">
+              <label for="numero-serie">Numéro de série</label>
+              <input id="numero-serie" type="text" placeholder="Ex. SN-884920" />
+            </div>
+
+            <div class="field">
+              <label for="date-mise-service">Date de mise en service</label>
+              <input id="date-mise-service" type="date" />
+            </div>
+
+            <div class="field">
+              <label for="service-nom">Service hospitalier</label>
+              <input id="service-nom" list="services-datalist" type="text" placeholder="Ex. Réanimation" required />
+              <datalist id="services-datalist"></datalist>
+            </div>
+
+            <div class="field">
+              <label for="criticite">Criticité</label>
+              <select id="criticite">
+                <option value="ELEVEE">Élevée</option>
+                <option value="MOYENNE" selected>Moyenne</option>
+                <option value="FAIBLE">Faible</option>
+              </select>
+            </div>
+
+            <button type="submit">Enregistrer l'équipement</button>
+          </form>
+        </section>
+
+        <section id="fiche-equipement-card" class="card detail-card" style="display: none;"></section>
+
+        <section class="card">
+          <h2>Parc d'équipements (<span id="count">0</span>)</h2>
+          <p id="status-msg" class="item-meta" style="margin-bottom: 10px;"></p>
+
+          <div class="filters-bar">
+            <div class="filter-pills" role="group" aria-label="Filtrer par état">
+              <button type="button" class="filter-pill active" data-filter-statut="TOUS">Tous</button>
+              <button type="button" class="filter-pill" data-filter-statut="OPERATIONNEL">Opérationnels</button>
+              <button type="button" class="filter-pill" data-filter-statut="EN_PANNE">En panne</button>
+            </div>
+
+            <select id="filter-service" class="filter-select" aria-label="Filtrer par service">
+              <option value="TOUS">Tous les services</option>
+            </select>
+          </div>
+
+          <ul id="equipement-list" class="list"></ul>
+        </section>
+
+        <section class="card">
+          <h2>Planification préventive</h2>
+          <form id="preventif-form">
+            <div class="field">
+              <label for="prev-equipement">Équipement concerné</label>
+              <select id="prev-equipement" required></select>
+            </div>
+
+            <div class="field">
+              <label for="prev-titre">Titre du plan préventif</label>
+              <input id="prev-titre" type="text" placeholder="Ex. Contrôle sécurité électrique & calibration" required />
+            </div>
+
+            <div class="field">
+              <label for="prev-periodicite">Périodicité</label>
+              <select id="prev-periodicite">
+                <option value="MENSUELLE">Mensuelle</option>
+                <option value="TRIMESTRIELLE" selected>Trimestrielle</option>
+                <option value="SEMESTRIELLE">Semestrielle</option>
+              </select>
+            </div>
+
+            <div class="field">
+              <label for="prev-echeance">Prochaine échéance</label>
+              <input id="prev-echeance" type="date" required />
+            </div>
+
+            <button type="submit">Créer le plan préventif</button>
+          </form>
+
+          <ul id="preventif-list" class="list" style="margin-top: 16px;"></ul>
+        </section>
+      </div>
+
+      <!-- ONGLET 2 : DEMANDES D'INTERVENTION & ORDRES DE TRAVAIL -->
+      <div id="tab-ot" class="tab-panel">
+        <section class="card">
+          <h2>Nouvelle demande d'intervention (panne / anomalie)</h2>
+          <form id="demande-form">
+            <div class="field">
+              <label for="demande-equipement">Équipement en panne ou anomalie</label>
+              <select id="demande-equipement" required></select>
+            </div>
+
+            <div class="field">
+              <label for="demande-demandeur">Demandeur (service / nom)</label>
+              <input id="demande-demandeur" type="text" placeholder="Ex. Major Réanimation" required />
+            </div>
+
+            <div class="field">
+              <label for="demande-priorite">Priorité</label>
+              <select id="demande-priorite">
+                <option value="URGENTE">Urgente</option>
+                <option value="NORMALE" selected>Normale</option>
+                <option value="BASSE">Basse</option>
+              </select>
+            </div>
+
+            <div class="field">
+              <label for="demande-desc">Description du problème</label>
+              <input id="demande-desc" type="text" placeholder="Ex. Alarme SpO2 intermittente ou écran noir" required />
+            </div>
+
+            <button type="submit">Envoyer la demande</button>
+          </form>
+        </section>
+
+        <section class="card">
+          <h2>Demandes d'intervention (<span id="demande-count">0</span>)</h2>
+          <ul id="demande-list" class="list"></ul>
+        </section>
+
+        <section class="card">
+          <h2>Ordres de travail (<span id="ot-count">0</span>)</h2>
+          <ul id="ot-list" class="list"></ul>
+        </section>
+      </div>
+
+      <!-- ONGLET 3 : ADMINISTRATION (INGÉNIEUR BIOMÉDICAL) -->
+      <div id="tab-admin" class="tab-panel" data-role-min="ING_BIOMED">
+        <section class="card">
+          <h2>Gestion des techniciens biomédicaux (<span id="tech-count">0</span>)</h2>
+          <form id="technicien-form">
+            <div class="field">
+              <label for="tech-nom">Nom complet du technicien</label>
+              <input id="tech-nom" type="text" placeholder="Ex. Yassir Benali" required />
+            </div>
+
+            <div class="field">
+              <label for="tech-matricule">Matricule</label>
+              <input id="tech-matricule" type="text" placeholder="Ex. TECH-BIO-04" required />
+            </div>
+
+            <div class="field">
+              <label for="tech-specialite">Spécialité / Domaine</label>
+              <input id="tech-specialite" type="text" placeholder="Ex. Réanimation, Imagerie, Bloc opératoire" required />
+            </div>
+
+            <button type="submit">Ajouter le technicien</button>
+          </form>
+
+          <ul id="technicien-list" class="list" style="margin-top: 16px;"></ul>
+        </section>
+
+        <section class="card">
+          <h2>Éléments administratifs — Services hospitaliers (<span id="service-admin-count">0</span>)</h2>
+          <form id="service-admin-form">
+            <div class="field">
+              <label for="admin-service-nom">Nom du service hospitalier</label>
+              <input id="admin-service-nom" type="text" placeholder="Ex. Urgences / Pédiatrie / Néonatologie" required />
+            </div>
+
+            <div class="field">
+              <label for="admin-service-responsable">Responsable / Cadre de service</label>
+              <input id="admin-service-responsable" type="text" placeholder="Ex. Major Service Réanimation" />
+            </div>
+
+            <button type="submit">Ajouter le service</button>
+          </form>
+
+          <ul id="service-admin-list" class="list" style="margin-top: 16px;"></ul>
+        </section>
+      </div>
     </div>
   </main>
 

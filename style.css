@@ -21,6 +21,14 @@ body {
   padding: 20px;
 }
 
+.topbar-inner {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 14px;
+  flex-wrap: wrap;
+}
+
 .topbar h1 {
   font-size: 1.5rem;
 }
@@ -51,10 +59,62 @@ body {
   padding: 6px;
 }
 
+.session-bar {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.session-info {
+  font-size: 0.86rem;
+  color: #f6f5f2;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.session-badge {
+  background: #ece9fa;
+  color: #2b2640;
+  font-size: 0.75rem;
+  font-weight: 700;
+  padding: 3px 9px;
+  border-radius: 999px;
+}
+
+.btn-logout {
+  margin-top: 0;
+  padding: 6px 12px;
+  font-size: 0.82rem;
+  background: #fde8e8;
+  color: #9b1c1c;
+}
+
+.btn-logout:hover {
+  background: #fbd5d5;
+}
+
+.auth-card {
+  max-width: 560px;
+  margin: 12px auto;
+}
+
+.quick-login-box {
+  margin-top: 16px;
+  padding-top: 14px;
+  border-top: 1px dashed #dcd8ce;
+}
+
 .container {
   max-width: 900px;
   margin: 24px auto;
   padding: 0 16px;
+  display: grid;
+  gap: 20px;
+}
+
+#app-workspace {
   display: grid;
   gap: 20px;
 }
@@ -394,6 +454,7 @@ button:hover {
   font-size: 0.85rem;
   min-width: 170px;
 }
+
 .report-modal-backdrop {
   position: fixed;
   inset: 0;
