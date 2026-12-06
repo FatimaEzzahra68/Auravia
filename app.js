@@ -120,7 +120,6 @@ const regNom = document.getElementById("reg-nom");
 const regRole = document.getElementById("reg-role");
 const regService = document.getElementById("reg-service");
 const regBiomedFields = document.getElementById("reg-biomed-fields");
-const regMatricule = document.getElementById("reg-matricule");
 const regSpecialite = document.getElementById("reg-specialite");
 const regEmail = document.getElementById("reg-email");
 const regPassword = document.getElementById("reg-password");
@@ -253,7 +252,6 @@ registerForm.addEventListener("submit", async (e) => {
   const nom = regNom.value.trim();
   const role = regRole.value;
   const service = regService.value.trim();
-  const matricule = regMatricule.value.trim();
   const specialite = regSpecialite.value.trim();
   const email = regEmail.value.trim().toLowerCase();
   const password = regPassword.value;
@@ -267,7 +265,6 @@ registerForm.addEventListener("submit", async (e) => {
       nom,
       role,
       service,
-      matricule,
       specialite,
       email,
       dateCreation: new Date().toISOString()
@@ -279,7 +276,6 @@ registerForm.addEventListener("submit", async (e) => {
       await setDoc(doc(db, "techniciens", uid), {
         uid,
         nom,
-        matricule: matricule || `TECH-${uid.slice(0, 5).toUpperCase()}`,
         specialite: specialite || service || "Maintenance biomédicale",
         email
       });
@@ -1229,7 +1225,7 @@ function renderTechniciens() {
     li.className = "item";
     li.innerHTML = `
       <div>
-        <strong>${escapeHtml(tech.nom)}</strong> (${escapeHtml(tech.matricule)})
+        <strong>${escapeHtml(tech.nom)}</strong>
         <div class="item-meta">Spécialité : ${escapeHtml(tech.specialite)}${tech.email ? " | " + escapeHtml(tech.email) : ""}</div>
       </div>
       <button type="button" class="btn-small btn-danger-soft" data-del-tech="${escapeHtml(tech.id)}">Retirer</button>
@@ -1260,7 +1256,6 @@ techForm.addEventListener("submit", async (e) => {
   if (!hasMinRole("ING_BIOMED")) return;
   await addDoc(techniciensRef, {
     nom: document.getElementById("tech-nom").value.trim(),
-    matricule: document.getElementById("tech-matricule").value.trim(),
     specialite: document.getElementById("tech-specialite").value.trim()
   });
   techForm.reset();
@@ -1336,7 +1331,7 @@ function renderUtilisateursAdmin() {
     li.innerHTML = `
       <div>
         <strong>${escapeHtml(u.nom)}</strong> — ${escapeHtml(u.email || "")}
-        <div class="item-meta">Service : ${escapeHtml(u.service || "—")}${u.matricule ? " | Matricule : " + escapeHtml(u.matricule) : ""}</div>
+        <div class="item-meta">Service : ${escapeHtml(u.service || "—")}${u.specialite ? " | Spécialité : " + escapeHtml(u.specialite) : ""}</div>
       </div>
       <span class="badge">${escapeHtml(ROLE_LABELS[u.role] || u.role)}</span>
     `;
