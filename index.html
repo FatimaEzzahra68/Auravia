@@ -4,25 +4,125 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Auravia — GMAO Biomédicale</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="style.css" />
   <link rel="manifest" href="manifest.json" />
-  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%232b2640'/%3E%3Cpolyline points='12,34 20,34 25,22 31,44 37,27 42,34 52,34' fill='none' stroke='%2338d9a9' stroke-width='4' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E" />
-  <meta name="theme-color" content="#2b2640" />
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%231b364d'/%3E%3Cpolyline points='12,34 20,34 25,22 31,44 37,27 42,34 52,34' fill='none' stroke='%2338bdf8' stroke-width='4' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E" />
+  <meta name="theme-color" content="#1b364d" />
 </head>
-<body>
-  <header class="topbar">
+<body class="is-auth-mode">
+  <!-- PREMIÈRE PAGE PLEIN ÉCRAN : CONNEXION & INSCRIPTION -->
+  <section id="login-screen" class="auth-hero">
+    <div class="auth-hero-overlay"></div>
+
+    <div class="auth-hero-content">
+      <div class="auth-brand-header">
+        <div class="auth-caduceus" aria-hidden="true">
+          <svg viewBox="0 0 48 56" fill="none" xmlns="http://www.w3.org/2000/svg">
+            <circle cx="24" cy="7" r="3.2" stroke="#3898ec" stroke-width="2.2"/>
+            <line x1="24" y1="10" x2="24" y2="51" stroke="#3898ec" stroke-width="2.4" stroke-linecap="round"/>
+            <path d="M24 14C17 11 10 12 7 15C12 16 18 17 24 19" stroke="#3898ec" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+            <path d="M24 14C31 11 38 12 41 15C36 16 30 17 24 19" stroke="#3898ec" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+            <path d="M16 24C16 20 32 20 32 25C32 30 16 29 16 34C16 39 32 38 32 43C32 46 26 48 24 48" stroke="#3898ec" stroke-width="2" stroke-linecap="round"/>
+            <path d="M32 24C32 20 16 20 16 25C16 30 32 29 32 34C32 39 16 38 16 43C16 46 22 48 24 48" stroke="#3898ec" stroke-width="2" stroke-linecap="round"/>
+          </svg>
+        </div>
+        <h1 class="auth-main-title">AURAVIA · GMAO BIOMED</h1>
+        <p class="auth-subtitle">EXCELLENCE &amp; MAINTENANCE HOSPITALIÈRE</p>
+      </div>
+
+      <div class="auth-glass-card">
+        <div class="auth-segmented" role="tablist" aria-label="Authentification">
+          <button type="button" class="auth-seg-btn active" id="show-login-tab">Connexion</button>
+          <button type="button" class="auth-seg-btn" id="show-register-tab">Inscription</button>
+        </div>
+
+        <!-- FORMULAIRE DE CONNEXION -->
+        <div id="login-pane">
+          <form id="login-form" class="auth-form">
+            <div class="auth-field">
+              <label for="login-email">Adresse Email Professionnelle</label>
+              <input id="login-email" type="email" placeholder="prenom.nom@hopital.ma" autocomplete="email" required />
+            </div>
+
+            <div class="auth-field">
+              <label for="login-password">Mot de passe</label>
+              <input id="login-password" type="password" placeholder="••••••••" autocomplete="current-password" required />
+            </div>
+
+            <button type="submit" id="btn-login-submit" class="auth-submit-btn">Accéder à l'espace</button>
+          </form>
+        </div>
+
+        <!-- FORMULAIRE D'INSCRIPTION -->
+        <div id="register-pane" style="display: none;">
+          <form id="register-form" class="auth-form">
+            <div class="auth-field">
+              <label for="reg-nom">Nom complet</label>
+              <input id="reg-nom" type="text" placeholder="Ex. Dr. Sara Mansouri / Yassir Benali" required />
+            </div>
+
+            <div class="auth-field">
+              <label for="reg-role">Profil / Rôle hospitalier</label>
+              <select id="reg-role" required>
+                <option value="SOIGNANT">Médecin / Soignant / Personnel hospitalier</option>
+                <option value="TECHNICIEN">Technicien biomédical</option>
+                <option value="ING_BIOMED">Ingénieur biomédical</option>
+              </select>
+            </div>
+
+            <div class="auth-field">
+              <label for="reg-service">Service / Unité</label>
+              <input id="reg-service" type="text" placeholder="Ex. Réanimation / Service Biomédical" required />
+            </div>
+
+            <div id="reg-biomed-fields" style="display: none;">
+              <div class="auth-field">
+                <label for="reg-matricule">Matricule professionnel</label>
+                <input id="reg-matricule" type="text" placeholder="Ex. TECH-BIO-05" />
+              </div>
+
+              <div class="auth-field" style="margin-top: 12px;">
+                <label for="reg-specialite">Spécialité biomédicale</label>
+                <input id="reg-specialite" type="text" placeholder="Ex. Réanimation, Imagerie, Bloc opératoire" />
+              </div>
+            </div>
+
+            <div class="auth-field">
+              <label for="reg-email">Adresse Email Professionnelle</label>
+              <input id="reg-email" type="email" placeholder="prenom.nom@hopital.ma" autocomplete="email" required />
+            </div>
+
+            <div class="auth-field">
+              <label for="reg-password">Mot de passe (minimum 6 caractères)</label>
+              <input id="reg-password" type="password" minlength="6" placeholder="••••••••" autocomplete="new-password" required />
+            </div>
+
+            <button type="submit" id="btn-register-submit" class="auth-submit-btn">Créer mon compte</button>
+          </form>
+        </div>
+
+        <p id="auth-error-msg" class="auth-error" style="display: none;"></p>
+      </div>
+    </div>
+  </section>
+
+  <!-- EN-TÊTE APPLICATION CONNECTÉE -->
+  <header id="app-topbar" class="topbar" style="display: none;">
     <div class="topbar-inner">
       <div class="brand-row">
         <svg class="brand-illustration" viewBox="0 0 64 64" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
-          <rect x="6" y="10" width="52" height="36" rx="6" fill="#ece9fa" stroke="#2b2640" stroke-width="3"/>
-          <rect x="12" y="16" width="40" height="24" rx="3" fill="#2b2640"/>
-          <polyline points="15,29 22,29 26,21 31,36 36,25 40,29 49,29" stroke="#38d9a9" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>
-          <rect x="26" y="46" width="12" height="5" fill="#4e449c"/>
-          <line x1="18" y1="53" x2="46" y2="53" stroke="#2b2640" stroke-width="3.5" stroke-linecap="round"/>
+          <rect x="6" y="10" width="52" height="36" rx="6" fill="#e6f2fa" stroke="#1b364d" stroke-width="3"/>
+          <rect x="12" y="16" width="40" height="24" rx="3" fill="#1b364d"/>
+          <polyline points="15,29 22,29 26,21 31,36 36,25 40,29 49,29" stroke="#38bdf8" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>
+          <rect x="26" y="46" width="12" height="5" fill="#0077b6"/>
+          <line x1="18" y1="53" x2="46" y2="53" stroke="#1b364d" stroke-width="3.5" stroke-linecap="round"/>
         </svg>
         <div>
-          <h1>Auravia</h1>
-          <p>Suivi biomédical des équipements, demandes et ordres de travail</p>
+          <h1>Auravia · GMAO Biomed</h1>
+          <p>Excellence &amp; Maintenance Hospitalière</p>
         </div>
       </div>
 
@@ -42,92 +142,7 @@
     </nav>
   </header>
 
-  <main class="container">
-    <!-- PREMIÈRE PAGE : CONNEXION & CRÉATION DE COMPTE -->
-    <section id="login-screen" class="card auth-card">
-      <div class="auth-switch" role="tablist" aria-label="Authentification">
-        <button type="button" class="auth-tab-btn active" id="show-login-tab">Se connecter</button>
-        <button type="button" class="auth-tab-btn" id="show-register-tab">Créer un compte</button>
-      </div>
-
-      <!-- FORMULAIRE DE CONNEXION (EMAIL + MOT DE PASSE UNIQUEMENT) -->
-      <div id="login-pane">
-        <h2>Connexion à votre espace</h2>
-        <p class="item-meta" style="margin-bottom: 14px;">
-          Entrez votre adresse email et votre mot de passe pour accéder directement à votre session.
-        </p>
-
-        <form id="login-form">
-          <div class="field">
-            <label for="login-email">Adresse email</label>
-            <input id="login-email" type="email" placeholder="exemple@hopital.ma" autocomplete="email" required />
-          </div>
-
-          <div class="field">
-            <label for="login-password">Mot de passe</label>
-            <input id="login-password" type="password" placeholder="Votre mot de passe" autocomplete="current-password" required />
-          </div>
-
-          <button type="submit" id="btn-login-submit">Se connecter</button>
-        </form>
-      </div>
-
-      <!-- FORMULAIRE D'INSCRIPTION (NOUVEAUX UTILISATEURS) -->
-      <div id="register-pane" style="display: none;">
-        <h2>Créer un compte utilisateur</h2>
-        <p class="item-meta" style="margin-bottom: 14px;">
-          Renseignez vos informations professionnelles une seule fois. Vos prochaines connexions se feront uniquement par email et mot de passe.
-        </p>
-
-        <form id="register-form">
-          <div class="field">
-            <label for="reg-nom">Nom complet</label>
-            <input id="reg-nom" type="text" placeholder="Ex. Dr. Sara Mansouri / Yassir Benali" required />
-          </div>
-
-          <div class="field">
-            <label for="reg-role">Profil / Rôle hospitalier</label>
-            <select id="reg-role" required>
-              <option value="SOIGNANT">Médecin / Soignant / Personnel hospitalier (Demandes d'intervention)</option>
-              <option value="TECHNICIEN">Technicien biomédical (Accès opérationnel complet)</option>
-              <option value="ING_BIOMED">Ingénieur biomédical (Accès complet + Administration)</option>
-            </select>
-          </div>
-
-          <div class="field">
-            <label for="reg-service">Service / Unité</label>
-            <input id="reg-service" type="text" placeholder="Ex. Réanimation / Urgences / Service Biomédical" required />
-          </div>
-
-          <div id="reg-biomed-fields" style="display: none;">
-            <div class="field">
-              <label for="reg-matricule">Matricule professionnel</label>
-              <input id="reg-matricule" type="text" placeholder="Ex. TECH-BIO-05" />
-            </div>
-
-            <div class="field" style="margin-top: 12px;">
-              <label for="reg-specialite">Spécialité biomédicale</label>
-              <input id="reg-specialite" type="text" placeholder="Ex. Réanimation, Imagerie, Bloc opératoire" />
-            </div>
-          </div>
-
-          <div class="field">
-            <label for="reg-email">Adresse email professionnelle</label>
-            <input id="reg-email" type="email" placeholder="exemple@hopital.ma" autocomplete="email" required />
-          </div>
-
-          <div class="field">
-            <label for="reg-password">Mot de passe (minimum 6 caractères)</label>
-            <input id="reg-password" type="password" minlength="6" placeholder="Choisissez un mot de passe" autocomplete="new-password" required />
-          </div>
-
-          <button type="submit" id="btn-register-submit">Créer mon compte et ouvrir ma session</button>
-        </form>
-      </div>
-
-      <p id="auth-error-msg" class="auth-error" style="display: none;"></p>
-    </section>
-
+  <main id="app-main" class="container" style="display: none;">
     <!-- PORTAIL SOIGNANT / MÉDECIN / PERSONNEL HOSPITALIER (DEMANDES UNIQUEMENT) -->
     <div id="portal-soignant" style="display: none;">
       <section class="card">
@@ -175,9 +190,9 @@
           <div class="kpi-grid">
             <div class="kpi-card">
               <svg class="kpi-icon" viewBox="0 0 36 36" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
-                <circle cx="18" cy="18" r="16" fill="#ece9fa"/>
-                <rect x="9" y="10" width="18" height="12" rx="2" stroke="#4e449c" stroke-width="2.2"/>
-                <line x1="14" y1="26" x2="22" y2="26" stroke="#4e449c" stroke-width="2.2" stroke-linecap="round"/>
+                <circle cx="18" cy="18" r="16" fill="#e6f2fa"/>
+                <rect x="9" y="10" width="18" height="12" rx="2" stroke="#0077b6" stroke-width="2.2"/>
+                <line x1="14" y1="26" x2="22" y2="26" stroke="#0077b6" stroke-width="2.2" stroke-linecap="round"/>
               </svg>
               <div>
                 <div id="kpi-total" class="kpi-value">0</div>

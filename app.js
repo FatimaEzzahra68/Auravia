@@ -82,7 +82,7 @@ function formatDateFr(isoString) {
 function formatAuthError(err) {
   const code = err?.code || "";
   if (code === "auth/email-already-in-use") {
-    return "Cette adresse email est déjà utilisée. Passez sur « Se connecter ».";
+    return "Cette adresse email est déjà utilisée. Passez sur « Connexion ».";
   }
   if (code === "auth/invalid-email") {
     return "Adresse email invalide.";
@@ -102,6 +102,9 @@ function formatAuthError(err) {
 
 // Éléments DOM — Authentification & Portails
 const loginScreen = document.getElementById("login-screen");
+const appTopbar = document.getElementById("app-topbar");
+const appMain = document.getElementById("app-main");
+
 const showLoginTabBtn = document.getElementById("show-login-tab");
 const showRegisterTabBtn = document.getElementById("show-register-tab");
 const loginPane = document.getElementById("login-pane");
@@ -149,7 +152,7 @@ function showAuthError(msg) {
   }
 }
 
-// Bascule Connexion / Création de compte
+// Bascule Connexion / Inscription
 showLoginTabBtn.addEventListener("click", () => {
   showLoginTabBtn.classList.add("active");
   showRegisterTabBtn.classList.remove("active");
@@ -173,7 +176,9 @@ regRole.addEventListener("change", () => {
 
 function applySessionUI() {
   if (!currentUserProfile) {
-    loginScreen.style.display = "block";
+    loginScreen.style.display = "flex";
+    if (appTopbar) appTopbar.style.display = "none";
+    if (appMain) appMain.style.display = "none";
     portalSoignant.style.display = "none";
     appWorkspace.style.display = "none";
     sessionBar.style.display = "none";
@@ -182,6 +187,8 @@ function applySessionUI() {
   }
 
   loginScreen.style.display = "none";
+  if (appTopbar) appTopbar.style.display = "block";
+  if (appMain) appMain.style.display = "grid";
   showAuthError("");
   sessionBar.style.display = "flex";
   sessionUserLabel.textContent = `${currentUserProfile.nom}${currentUserProfile.service ? " — " + currentUserProfile.service : ""}`;
@@ -268,7 +275,6 @@ registerForm.addEventListener("submit", async (e) => {
 
     await setDoc(doc(db, "utilisateurs", uid), profil);
 
-    // Si c'est un technicien, l'ajouter aussi dans la liste des techniciens pour l'ingénieur biomédical
     if (role === "TECHNICIEN") {
       await setDoc(doc(db, "techniciens", uid), {
         uid,
