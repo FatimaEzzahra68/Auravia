@@ -36,10 +36,16 @@ body {
   gap: 14px;
 }
 
-.brand-illustration {
-  width: 48px;
-  height: 48px;
+.brand-illustration,
+.brand-row svg {
+  width: 48px !important;
+  height: 48px !important;
+  min-width: 48px;
+  min-height: 48px;
+  max-width: 48px;
+  max-height: 48px;
   flex-shrink: 0;
+  display: block;
   background: #ffffff;
   border-radius: 12px;
   padding: 6px;
@@ -312,10 +318,16 @@ button:hover {
   gap: 12px;
 }
 
-.kpi-icon {
-  width: 34px;
-  height: 34px;
+.kpi-icon,
+.kpi-card svg {
+  width: 34px !important;
+  height: 34px !important;
+  min-width: 34px;
+  min-height: 34px;
+  max-width: 34px;
+  max-height: 34px;
   flex-shrink: 0;
+  display: block;
 }
 
 .kpi-value {
