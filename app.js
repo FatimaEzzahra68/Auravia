@@ -20,6 +20,15 @@ let equipementSelectionneId = null;
 let filtreStatut = "TOUS";
 let filtreService = "TOUS";
 
+function escapeHtml(value) {
+  return String(value ?? "")
+    .replaceAll("&", "&amp;")
+    .replaceAll("<", "&lt;")
+    .replaceAll(">", "&gt;")
+    .replaceAll('"', "&quot;")
+    .replaceAll("'", "&#39;");
+}
+
 // Navigation par onglets
 document.querySelectorAll(".tab-btn").forEach((btn) => {
   btn.addEventListener("click", () => {
@@ -80,7 +89,9 @@ function updateServiceFilterOptions(items) {
 
   filterServiceSelect.innerHTML =
     `<option value="TOUS">Tous les services</option>` +
-    services.map((srv) => `<option value="${srv}">${srv}</option>`).join("");
+    services
+      .map((srv) => `<option value="${escapeHtml(srv)}">${escapeHtml(srv)}</option>`)
+      .join("");
 
   filterServiceSelect.value = valeurActuelle;
 }
@@ -111,7 +122,7 @@ function refreshEquipementSelects(items) {
       : items
           .map(
             (eq) =>
-              `<option value="${eq.id}">${eq.codeInventaire} — ${eq.designation} (${eq.serviceNom})</option>`
+              `<option value="${escapeHtml(eq.id)}">${escapeHtml(eq.codeInventaire)} — ${escapeHtml(eq.designation)} (${escapeHtml(eq.serviceNom)})</option>`
           )
           .join("");
 
@@ -142,17 +153,17 @@ function renderFicheEquipement() {
   ficheCard.innerHTML = `
     <div class="detail-header">
       <div>
-        <h2>Fiche équipement — ${eq.designation}</h2>
-        <div class="item-meta">Code inventaire : <strong>${eq.codeInventaire}</strong></div>
+        <h2>Fiche équipement — ${escapeHtml(eq.designation)}</h2>
+        <div class="item-meta">Code inventaire : <strong>${escapeHtml(eq.codeInventaire)}</strong></div>
       </div>
-      <span class="badge ${isEnPanne ? "alerte" : "ok"}">${isEnPanne ? "EN PANNE" : eq.statut || "OPERATIONNEL"}</span>
+      <span class="badge ${isEnPanne ? "alerte" : "ok"}">${escapeHtml(isEnPanne ? "EN PANNE" : eq.statut || "OPERATIONNEL")}</span>
     </div>
 
     <div class="detail-grid">
-      <div class="detail-box"><strong>Marque / Modèle</strong><br>${eq.marqueModele}</div>
-      <div class="detail-box"><strong>Service</strong><br>${eq.serviceNom}</div>
-      <div class="detail-box"><strong>Criticité</strong><br>${eq.criticite}</div>
-      <div class="detail-box"><strong>ID Firestore</strong><br><span class="item-meta">${eq.id}</span></div>
+      <div class="detail-box"><strong>Marque / Modèle</strong><br>${escapeHtml(eq.marqueModele)}</div>
+      <div class="detail-box"><strong>Service</strong><br>${escapeHtml(eq.serviceNom)}</div>
+      <div class="detail-box"><strong>Criticité</strong><br>${escapeHtml(eq.criticite)}</div>
+      <div class="detail-box"><strong>ID Firestore</strong><br><span class="item-meta">${escapeHtml(eq.id)}</span></div>
     </div>
 
     <div class="actions-row">
@@ -169,7 +180,7 @@ function renderFicheEquipement() {
               .map((o) => {
                 const nbTaches = Array.isArray(o.taches) ? o.taches.length : 0;
                 const nbOk = Array.isArray(o.taches) ? o.taches.filter((t) => t.realisee).length : 0;
-                return `<li class="item"><div><strong>${o.numeroOT}</strong> (${o.type}) — ${o.titre}<div class="item-meta">Statut : ${o.statut} | Checklist : ${nbOk}/${nbTaches}</div></div></li>`;
+                return `<li class="item"><div><strong>${escapeHtml(o.numeroOT)}</strong> (${escapeHtml(o.type)}) — ${escapeHtml(o.titre)}<div class="item-meta">Statut : ${escapeHtml(o.statut)} | Checklist : ${nbOk}/${nbTaches}</div></div></li>`;
               })
               .join("")}</ul>`
       }
@@ -183,7 +194,7 @@ function renderFicheEquipement() {
           : `<ul class="list">${demandesEq
               .map(
                 (d) =>
-                  `<li class="item"><div><strong>${d.descriptionPanne}</strong><div class="item-meta">Demandeur : ${d.demandeur} | Priorité : ${d.priorite} | Statut : ${d.statut}</div></div></li>`
+                  `<li class="item"><div><strong>${escapeHtml(d.descriptionPanne)}</strong><div class="item-meta">Demandeur : ${escapeHtml(d.demandeur)} | Priorité : ${escapeHtml(d.priorite)} | Statut : ${escapeHtml(d.statut)}</div></div></li>`
               )
               .join("")}</ul>`
       }
@@ -197,7 +208,7 @@ function renderFicheEquipement() {
           : `<ul class="list">${plansEq
               .map(
                 (p) =>
-                  `<li class="item"><div><strong>${p.titre}</strong><div class="item-meta">Périodicité : ${p.periodicite} | Échéance : ${p.prochaineEcheance}</div></div></li>`
+                  `<li class="item"><div><strong>${escapeHtml(p.titre)}</strong><div class="item-meta">Périodicité : ${escapeHtml(p.periodicite)} | Échéance : ${escapeHtml(p.prochaineEcheance)}</div></div></li>`
               )
               .join("")}</ul>`
       }
@@ -217,7 +228,6 @@ function renderFicheEquipement() {
 }
 
 function renderEquipements(items) {
-  eqCount.textContent = items.length;
   refreshEquipementSelects(items);
   updateServiceFilterOptions(items);
   updateDashboardKpis();
@@ -228,6 +238,11 @@ function renderEquipements(items) {
     const matchService = filtreService === "TOUS" || eq.serviceNom === filtreService;
     return matchStatut && matchService;
   });
+
+  eqCount.textContent =
+    filtreStatut === "TOUS" && filtreService === "TOUS"
+      ? items.length
+      : `${filtres.length}/${items.length}`;
 
   eqList.innerHTML = "";
 
@@ -242,13 +257,13 @@ function renderEquipements(items) {
     li.className = "item";
     li.innerHTML = `
       <div>
-        <strong>${eq.designation}</strong> (${eq.codeInventaire})
-        <div class="item-meta">${eq.marqueModele} — Service : ${eq.serviceNom} — État : ${eq.statut || "OPERATIONNEL"}</div>
+        <strong>${escapeHtml(eq.designation)}</strong> (${escapeHtml(eq.codeInventaire)})
+        <div class="item-meta">${escapeHtml(eq.marqueModele)} — Service : ${escapeHtml(eq.serviceNom)} — État : ${escapeHtml(eq.statut || "OPERATIONNEL")}</div>
         <div class="actions-row">
-          <button type="button" class="btn-secondary btn-small" data-open-fiche="${eq.id}">Voir fiche</button>
+          <button type="button" class="btn-secondary btn-small" data-open-fiche="${escapeHtml(eq.id)}">Voir fiche</button>
         </div>
       </div>
-      <span class="badge ${isEnPanne ? "alerte" : "ok"}">${isEnPanne ? "EN PANNE" : eq.criticite}</span>
+      <span class="badge ${isEnPanne ? "alerte" : "ok"}">${escapeHtml(isEnPanne ? "EN PANNE" : eq.criticite)}</span>
     `;
     eqList.appendChild(li);
   });
@@ -305,10 +320,10 @@ onSnapshot(
       li.className = "item";
       li.innerHTML = `
         <div>
-          <strong>${plan.titre}</strong> — ${plan.equipementLabel || ""}
-          <div class="item-meta">Périodicité : ${plan.periodicite} | Échéance : ${plan.prochaineEcheance}</div>
+          <strong>${escapeHtml(plan.titre)}</strong> — ${escapeHtml(plan.equipementLabel || "")}
+          <div class="item-meta">Périodicité : ${escapeHtml(plan.periodicite)} | Échéance : ${escapeHtml(plan.prochaineEcheance)}</div>
           <div class="actions-row">
-            <button type="button" class="btn-secondary" data-gen-ot="${plan.id}">Générer OT préventif</button>
+            <button type="button" class="btn-secondary" data-gen-ot="${escapeHtml(plan.id)}">Générer OT préventif</button>
           </div>
         </div>
         <span class="badge">PRÉVENTIF</span>
@@ -372,15 +387,15 @@ onSnapshot(
       li.className = "item";
       li.innerHTML = `
         <div>
-          <strong>${dem.equipementLabel || "Équipement"}</strong> — ${dem.descriptionPanne}
-          <div class="item-meta">Demandeur : ${dem.demandeur} | Statut : ${dem.statut}</div>
+          <strong>${escapeHtml(dem.equipementLabel || "Équipement")}</strong> — ${escapeHtml(dem.descriptionPanne)}
+          <div class="item-meta">Demandeur : ${escapeHtml(dem.demandeur)} | Statut : ${escapeHtml(dem.statut)}</div>
           ${
             dem.statut === "NOUVELLE"
-              ? `<div class="actions-row"><button type="button" class="btn-secondary" data-create-ot="${dem.id}">Créer un OT curatif</button></div>`
+              ? `<div class="actions-row"><button type="button" class="btn-secondary" data-create-ot="${escapeHtml(dem.id)}">Créer un OT curatif</button></div>`
               : ""
           }
         </div>
-        <span class="badge alerte">${dem.priorite}</span>
+        <span class="badge alerte">${escapeHtml(dem.priorite)}</span>
       `;
       demandeList.appendChild(li);
     });
@@ -458,12 +473,12 @@ onSnapshot(
           (t) => `
           <div class="task-row">
             <label class="task-label">
-              <input type="checkbox" data-toggle-task="${ot.id}::${t.id}" ${t.realisee ? "checked" : ""} ${estCloture ? "disabled" : ""} />
-              <span class="${t.realisee ? "task-done" : ""}">${t.libelle}</span>
+              <input type="checkbox" data-toggle-task="${escapeHtml(ot.id)}::${escapeHtml(t.id)}" ${t.realisee ? "checked" : ""} ${estCloture ? "disabled" : ""} />
+              <span class="${t.realisee ? "task-done" : ""}">${escapeHtml(t.libelle)}</span>
             </label>
             ${
               !estCloture
-                ? `<button type="button" class="btn-small btn-danger-soft" data-del-task="${ot.id}::${t.id}">Suppr.</button>`
+                ? `<button type="button" class="btn-small btn-danger-soft" data-del-task="${escapeHtml(ot.id)}::${escapeHtml(t.id)}">Suppr.</button>`
                 : ""
             }
           </div>
@@ -478,11 +493,11 @@ onSnapshot(
       li.innerHTML = `
         <div style="display:flex; justify-content:space-between; align-items:flex-start; gap:10px;">
           <div>
-            <strong>${ot.numeroOT}</strong> (${ot.type}) — ${ot.equipementLabel || ""}
-            <div class="item-meta">Objet : ${ot.titre} | Statut : ${ot.statut} | Checklist : ${nbRealisees}/${taches.length}</div>
-            ${ot.compteRendu ? `<div class="item-meta">Compte rendu : ${ot.compteRendu}</div>` : ""}
+            <strong>${escapeHtml(ot.numeroOT)}</strong> (${escapeHtml(ot.type)}) — ${escapeHtml(ot.equipementLabel || "")}
+            <div class="item-meta">Objet : ${escapeHtml(ot.titre)} | Statut : ${escapeHtml(ot.statut)} | Checklist : ${nbRealisees}/${taches.length}</div>
+            ${ot.compteRendu ? `<div class="item-meta">Compte rendu : ${escapeHtml(ot.compteRendu)}</div>` : ""}
           </div>
-          <span class="badge ${estCloture ? "ok" : ""}">${ot.statut}</span>
+          <span class="badge ${estCloture ? "ok" : ""}">${escapeHtml(ot.statut)}</span>
         </div>
 
         <div class="task-box">
@@ -491,7 +506,7 @@ onSnapshot(
           ${
             !estCloture
               ? `
-            <form class="task-add-form" data-add-task-form="${ot.id}">
+            <form class="task-add-form" data-add-task-form="${escapeHtml(ot.id)}">
               <input type="text" placeholder="Ex. Tester sécurité électrique / capteurs..." required />
               <button type="submit" class="btn-secondary btn-small">+ Tâche</button>
             </form>
@@ -502,7 +517,7 @@ onSnapshot(
 
         ${
           !estCloture
-            ? `<div class="actions-row"><button type="button" class="btn-secondary" data-cloturer="${ot.id}">Clôturer l'OT</button></div>`
+            ? `<div class="actions-row"><button type="button" class="btn-secondary" data-cloturer="${escapeHtml(ot.id)}">Clôturer l'OT</button></div>`
             : ""
         }
       `;
