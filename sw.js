@@ -1,10 +1,11 @@
-const CACHE_NAME = "auravia-v15";
+const CACHE_NAME = "auravia-v16";
 const ASSETS_TO_CACHE = [
   "./",
   "./index.html",
   "./style.css",
   "./app.js",
-  "./manifest.json"
+  "./manifest.json",
+  "./hospital-bg.jpg"
 ];
 
 self.addEventListener("install", (event) => {
