@@ -17,6 +17,7 @@ let plansCache = [];
 let demandesCache = [];
 let otsCache = [];
 let equipementSelectionneId = null;
+let editionFicheOuverte = false;
 let filtreStatut = "TOUS";
 let filtreService = "TOUS";
 
@@ -161,6 +162,8 @@ function renderFicheEquipement() {
 
     <div class="detail-grid">
       <div class="detail-box"><strong>Marque / Modèle</strong><br>${escapeHtml(eq.marqueModele)}</div>
+      <div class="detail-box"><strong>N° de série</strong><br>${escapeHtml(eq.numeroSerie || "Non renseigné")}</div>
+      <div class="detail-box"><strong>Mise en service</strong><br>${escapeHtml(eq.dateMiseEnService || "Non renseignée")}</div>
       <div class="detail-box"><strong>Service</strong><br>${escapeHtml(eq.serviceNom)}</div>
       <div class="detail-box"><strong>Criticité</strong><br>${escapeHtml(eq.criticite)}</div>
       <div class="detail-box"><strong>ID Firestore</strong><br><span class="item-meta">${escapeHtml(eq.id)}</span></div>
@@ -168,8 +171,37 @@ function renderFicheEquipement() {
 
     <div class="actions-row">
       <button type="button" class="btn-secondary btn-small" id="btn-fiche-panne">Signaler une panne</button>
+      <button type="button" class="btn-secondary btn-small" id="btn-toggle-edit-eq">${editionFicheOuverte ? "Annuler l'édition" : "Modifier la fiche"}</button>
       <button type="button" class="btn-small btn-danger-soft" id="btn-fermer-fiche">Fermer la fiche</button>
     </div>
+
+    ${
+      editionFicheOuverte
+        ? `
+      <form id="edit-eq-form" class="edit-inline-form">
+        <div class="field">
+          <label for="edit-service">Service</label>
+          <input id="edit-service" type="text" value="${escapeHtml(eq.serviceNom)}" required />
+        </div>
+        <div class="field">
+          <label for="edit-serie">N° de série</label>
+          <input id="edit-serie" type="text" value="${escapeHtml(eq.numeroSerie || "")}" />
+        </div>
+        <div class="field">
+          <label for="edit-criticite">Criticité</label>
+          <select id="edit-criticite">
+            <option value="ELEVEE" ${eq.criticite === "ELEVEE" ? "selected" : ""}>Élevée</option>
+            <option value="MOYENNE" ${eq.criticite === "MOYENNE" ? "selected" : ""}>Moyenne</option>
+            <option value="FAIBLE" ${eq.criticite === "FAIBLE" ? "selected" : ""}>Faible</option>
+          </select>
+        </div>
+        <div class="field" style="justify-content:flex-end;">
+          <button type="submit" class="btn-small">Enregistrer</button>
+        </div>
+      </form>
+    `
+        : ""
+    }
 
     <div class="detail-section">
       <h3>Ordres de travail (${otsEq.length})</h3>
@@ -180,7 +212,7 @@ function renderFicheEquipement() {
               .map((o) => {
                 const nbTaches = Array.isArray(o.taches) ? o.taches.length : 0;
                 const nbOk = Array.isArray(o.taches) ? o.taches.filter((t) => t.realisee).length : 0;
-                return `<li class="item"><div><strong>${escapeHtml(o.numeroOT)}</strong> (${escapeHtml(o.type)}) — ${escapeHtml(o.titre)}<div class="item-meta">Statut : ${escapeHtml(o.statut)} | Checklist : ${nbOk}/${nbTaches}</div></div></li>`;
+                return `<li class="item"><div><strong>${escapeHtml(o.numeroOT)}</strong> (${escapeHtml(o.type)}) — ${escapeHtml(o.titre)}<div class="item-meta">Statut : ${escapeHtml(o.statut)} | Technicien : ${escapeHtml(o.technicien || "Non assigné")} | Checklist : ${nbOk}/${nbTaches}</div></div></li>`;
               })
               .join("")}</ul>`
       }
@@ -217,6 +249,7 @@ function renderFicheEquipement() {
 
   document.getElementById("btn-fermer-fiche").addEventListener("click", () => {
     equipementSelectionneId = null;
+    editionFicheOuverte = false;
     ficheCard.style.display = "none";
   });
 
@@ -225,6 +258,24 @@ function renderFicheEquipement() {
     document.querySelector('.tab-btn[data-tab="ot"]').click();
     document.getElementById("demande-desc").focus();
   });
+
+  document.getElementById("btn-toggle-edit-eq").addEventListener("click", () => {
+    editionFicheOuverte = !editionFicheOuverte;
+    renderFicheEquipement();
+  });
+
+  const editForm = document.getElementById("edit-eq-form");
+  if (editForm) {
+    editForm.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      await updateDoc(doc(db, "equipements", eq.id), {
+        serviceNom: document.getElementById("edit-service").value.trim(),
+        numeroSerie: document.getElementById("edit-serie").value.trim(),
+        criticite: document.getElementById("edit-criticite").value
+      });
+      editionFicheOuverte = false;
+    });
+  }
 }
 
 function renderEquipements(items) {
@@ -271,6 +322,7 @@ function renderEquipements(items) {
   eqList.querySelectorAll("[data-open-fiche]").forEach((btn) => {
     btn.addEventListener("click", () => {
       equipementSelectionneId = btn.dataset.openFiche;
+      editionFicheOuverte = false;
       renderFicheEquipement();
       if (ficheCard) {
         ficheCard.scrollIntoView({ behavior: "smooth", block: "start" });
@@ -300,6 +352,8 @@ eqForm.addEventListener("submit", async (e) => {
     codeInventaire: document.getElementById("code-inventaire").value.trim(),
     designation: document.getElementById("designation").value.trim(),
     marqueModele: document.getElementById("marque-modele").value.trim(),
+    numeroSerie: document.getElementById("numero-serie").value.trim(),
+    dateMiseEnService: document.getElementById("date-mise-service").value,
     serviceNom: document.getElementById("service-nom").value.trim(),
     criticite: document.getElementById("criticite").value,
     statut: "OPERATIONNEL",
@@ -308,7 +362,7 @@ eqForm.addEventListener("submit", async (e) => {
   eqForm.reset();
 });
 
-// 2. Plans préventifs
+// 2. Plans préventifs -> génération OT préventif avec checklist standard pré-remplie
 onSnapshot(
   preventifsRef,
   (snapshot) => {
@@ -335,18 +389,29 @@ onSnapshot(
       btn.addEventListener("click", async () => {
         const plan = plansCache.find((p) => p.id === btn.dataset.genOt);
         if (!plan) return;
+
+        const technicien =
+          prompt("Technicien biomédical assigné à cet OT préventif :", "Technicien biomédical") ||
+          "Non assigné";
+        const baseId = Date.now();
+
         await addDoc(otRef, {
-          numeroOT: "OT-PREV-" + Date.now().toString().slice(-4),
+          numeroOT: "OT-PREV-" + baseId.toString().slice(-4),
           type: "PREVENTIF",
           statut: "EN_COURS",
           equipementId: plan.equipementId,
           equipementLabel: plan.equipementLabel,
           titre: plan.titre,
+          technicien: technicien.trim(),
           compteRendu: "",
-          taches: [],
+          taches: [
+            { id: `tache-${baseId}-1`, libelle: "Inspection visuelle, câbles et accessoires", realisee: false },
+            { id: `tache-${baseId}-2`, libelle: "Contrôle de sécurité électrique (IEC 62353)", realisee: false },
+            { id: `tache-${baseId}-3`, libelle: "Test fonctionnel et vérification calibration", realisee: false }
+          ],
           dateCreation: new Date().toISOString()
         });
-        alert("Ordre de travail préventif créé dans l'onglet 'Demandes & Ordres de travail' !");
+        alert("Ordre de travail préventif créé avec sa checklist standard !");
       });
     });
 
@@ -374,7 +439,7 @@ prevForm.addEventListener("submit", async (e) => {
   prevForm.reset();
 });
 
-// 3. Demandes d'intervention -> création d'un OT curatif
+// 3. Demandes d'intervention -> création d'un OT curatif avec technicien assigné
 onSnapshot(
   demandesRef,
   (snapshot) => {
@@ -405,6 +470,10 @@ onSnapshot(
         const dem = demandesCache.find((d) => d.id === btn.dataset.createOt);
         if (!dem) return;
 
+        const technicien =
+          prompt("Technicien biomédical assigné à cette intervention :", "Technicien biomédical") ||
+          "Non assigné";
+
         await addDoc(otRef, {
           numeroOT: "OT-CUR-" + Date.now().toString().slice(-4),
           type: "CURATIF",
@@ -412,6 +481,7 @@ onSnapshot(
           equipementId: dem.equipementId,
           equipementLabel: dem.equipementLabel,
           titre: dem.descriptionPanne,
+          technicien: technicien.trim(),
           compteRendu: "",
           taches: [],
           dateCreation: new Date().toISOString()
@@ -454,7 +524,7 @@ demandeForm.addEventListener("submit", async (e) => {
   demandeForm.reset();
 });
 
-// 4. Ordres de travail -> checklist TacheMaintenance, clôture et remise opérationnelle
+// 4. Ordres de travail -> checklist TacheMaintenance, clôture et remise opérationnelle sécurisée
 onSnapshot(
   otRef,
   (snapshot) => {
@@ -494,7 +564,7 @@ onSnapshot(
         <div style="display:flex; justify-content:space-between; align-items:flex-start; gap:10px;">
           <div>
             <strong>${escapeHtml(ot.numeroOT)}</strong> (${escapeHtml(ot.type)}) — ${escapeHtml(ot.equipementLabel || "")}
-            <div class="item-meta">Objet : ${escapeHtml(ot.titre)} | Statut : ${escapeHtml(ot.statut)} | Checklist : ${nbRealisees}/${taches.length}</div>
+            <div class="item-meta">Objet : ${escapeHtml(ot.titre)} | Technicien : ${escapeHtml(ot.technicien || "Non assigné")} | Checklist : ${nbRealisees}/${taches.length}</div>
             ${ot.compteRendu ? `<div class="item-meta">Compte rendu : ${escapeHtml(ot.compteRendu)}</div>` : ""}
           </div>
           <span class="badge ${estCloture ? "ok" : ""}">${escapeHtml(ot.statut)}</span>
@@ -598,10 +668,21 @@ onSnapshot(
           dateCloture: new Date().toISOString()
         });
 
+        // Ne repasser l'équipement OPERATIONNEL que s'il n'a plus d'autre OT curatif en cours
         if (ot.equipementId) {
-          await updateDoc(doc(db, "equipements", ot.equipementId), {
-            statut: "OPERATIONNEL"
-          });
+          const autresCuratifsOuverts = otsCache.filter(
+            (autre) =>
+              autre.id !== ot.id &&
+              autre.equipementId === ot.equipementId &&
+              autre.type === "CURATIF" &&
+              autre.statut !== "CLOTURE"
+          );
+
+          if (autresCuratifsOuverts.length === 0) {
+            await updateDoc(doc(db, "equipements", ot.equipementId), {
+              statut: "OPERATIONNEL"
+            });
+          }
         }
       });
     });

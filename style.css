@@ -302,6 +302,23 @@ button:hover {
   margin-bottom: 8px;
 }
 
+.edit-inline-form {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+  gap: 10px;
+  margin-top: 10px;
+  padding: 12px;
+  background: #f6f5f2;
+  border-radius: 8px;
+  border: 1px solid #e3e0d8;
+}
+
+.edit-inline-form input,
+.edit-inline-form select {
+  padding: 7px 10px;
+  font-size: 0.86rem;
+}
+
 .kpi-grid {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
