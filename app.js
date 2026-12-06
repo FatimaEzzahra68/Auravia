@@ -17,6 +17,8 @@ let plansCache = [];
 let demandesCache = [];
 let otsCache = [];
 let equipementSelectionneId = null;
+let filtreStatut = "TOUS";
+let filtreService = "TOUS";
 
 // Navigation par onglets
 document.querySelectorAll(".tab-btn").forEach((btn) => {
@@ -36,6 +38,12 @@ const statusMsg = document.getElementById("status-msg");
 const ficheCard = document.getElementById("fiche-equipement-card");
 const prevEqSelect = document.getElementById("prev-equipement");
 const demandeEqSelect = document.getElementById("demande-equipement");
+const filterServiceSelect = document.getElementById("filter-service");
+
+const kpiTotal = document.getElementById("kpi-total");
+const kpiOk = document.getElementById("kpi-ok");
+const kpiPanne = document.getElementById("kpi-panne");
+const kpiOtOuverts = document.getElementById("kpi-ot-ouverts");
 
 const prevForm = document.getElementById("preventif-form");
 const prevList = document.getElementById("preventif-list");
@@ -46,6 +54,48 @@ const demandeCount = document.getElementById("demande-count");
 
 const otList = document.getElementById("ot-list");
 const otCount = document.getElementById("ot-count");
+
+// Filtres
+document.querySelectorAll("[data-filter-statut]").forEach((pill) => {
+  pill.addEventListener("click", () => {
+    document.querySelectorAll("[data-filter-statut]").forEach((p) => p.classList.remove("active"));
+    pill.classList.add("active");
+    filtreStatut = pill.dataset.filterStatut;
+    renderEquipements(equipementsCache);
+  });
+});
+
+if (filterServiceSelect) {
+  filterServiceSelect.addEventListener("change", () => {
+    filtreService = filterServiceSelect.value;
+    renderEquipements(equipementsCache);
+  });
+}
+
+function updateServiceFilterOptions(items) {
+  if (!filterServiceSelect) return;
+  const services = [...new Set(items.map((eq) => eq.serviceNom).filter(Boolean))];
+  const valeurActuelle = services.includes(filtreService) ? filtreService : "TOUS";
+  filtreService = valeurActuelle;
+
+  filterServiceSelect.innerHTML =
+    `<option value="TOUS">Tous les services</option>` +
+    services.map((srv) => `<option value="${srv}">${srv}</option>`).join("");
+
+  filterServiceSelect.value = valeurActuelle;
+}
+
+function updateDashboardKpis() {
+  const total = equipementsCache.length;
+  const enPanne = equipementsCache.filter((eq) => eq.statut === "EN_PANNE").length;
+  const operationnels = total - enPanne;
+  const otEnCours = otsCache.filter((ot) => ot.statut !== "CLOTURE").length;
+
+  if (kpiTotal) kpiTotal.textContent = total;
+  if (kpiOk) kpiOk.textContent = operationnels;
+  if (kpiPanne) kpiPanne.textContent = enPanne;
+  if (kpiOtOuverts) kpiOtOuverts.textContent = otEnCours;
+}
 
 function logSnapshotError(nom, err) {
   console.error(`Erreur Firestore (${nom}) :`, err);
@@ -167,11 +217,26 @@ function renderFicheEquipement() {
 }
 
 function renderEquipements(items) {
-  eqList.innerHTML = "";
   eqCount.textContent = items.length;
   refreshEquipementSelects(items);
+  updateServiceFilterOptions(items);
+  updateDashboardKpis();
 
-  items.forEach((eq) => {
+  const filtres = items.filter((eq) => {
+    const etatEq = eq.statut || "OPERATIONNEL";
+    const matchStatut = filtreStatut === "TOUS" || etatEq === filtreStatut;
+    const matchService = filtreService === "TOUS" || eq.serviceNom === filtreService;
+    return matchStatut && matchService;
+  });
+
+  eqList.innerHTML = "";
+
+  if (filtres.length === 0) {
+    eqList.innerHTML = `<li class="item"><div class="item-meta">Aucun équipement ne correspond à ce filtre.</div></li>`;
+    return;
+  }
+
+  filtres.forEach((eq) => {
     const isEnPanne = eq.statut === "EN_PANNE";
     const li = document.createElement("li");
     li.className = "item";
@@ -381,6 +446,7 @@ onSnapshot(
     otsCache = snapshot.docs.map((d) => ({ id: d.id, ...d.data() }));
     otList.innerHTML = "";
     otCount.textContent = otsCache.length;
+    updateDashboardKpis();
 
     otsCache.forEach((ot) => {
       const estCloture = ot.statut === "CLOTURE";
@@ -443,7 +509,6 @@ onSnapshot(
       otList.appendChild(li);
     });
 
-    // Ajouter une tâche à un OT
     otList.querySelectorAll("[data-add-task-form]").forEach((tForm) => {
       tForm.addEventListener("submit", async (e) => {
         e.preventDefault();
@@ -469,7 +534,6 @@ onSnapshot(
       });
     });
 
-    // Cocher / décocher une tâche
     otList.querySelectorAll("[data-toggle-task]").forEach((chk) => {
       chk.addEventListener("change", async () => {
         const [otId, tacheId] = chk.dataset.toggleTask.split("::");
@@ -484,7 +548,6 @@ onSnapshot(
       });
     });
 
-    // Supprimer une tâche avant clôture
     otList.querySelectorAll("[data-del-task]").forEach((btn) => {
       btn.addEventListener("click", async () => {
         const [otId, tacheId] = btn.dataset.delTask.split("::");
@@ -496,7 +559,6 @@ onSnapshot(
       });
     });
 
-    // Clôturer l'OT
     otList.querySelectorAll("[data-cloturer]").forEach((btn) => {
       btn.addEventListener("click", async () => {
         const ot = otsCache.find((o) => o.id === btn.dataset.cloturer);

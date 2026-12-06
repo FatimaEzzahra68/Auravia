@@ -10,8 +10,19 @@
 </head>
 <body>
   <header class="topbar">
-    <h1>Auravia</h1>
-    <p>Suivi biomédical des équipements, demandes et ordres de travail</p>
+    <div class="brand-row">
+      <svg class="brand-illustration" viewBox="0 0 64 64" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+        <rect x="6" y="10" width="52" height="36" rx="6" fill="#ece9fa" stroke="#2b2640" stroke-width="3"/>
+        <rect x="12" y="16" width="40" height="24" rx="3" fill="#2b2640"/>
+        <polyline points="15,29 22,29 26,21 31,36 36,25 40,29 49,29" stroke="#38d9a9" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>
+        <rect x="26" y="46" width="12" height="5" fill="#4e449c"/>
+        <line x1="18" y1="53" x2="46" y2="53" stroke="#2b2640" stroke-width="3.5" stroke-linecap="round"/>
+      </svg>
+      <div>
+        <h1>Auravia</h1>
+        <p>Suivi biomédical des équipements, demandes et ordres de travail</p>
+      </div>
+    </div>
     <nav class="tabs" aria-label="Navigation Auravia">
       <button type="button" class="tab-btn active" data-tab="parc">Parc &amp; Préventif</button>
       <button type="button" class="tab-btn" data-tab="ot">Demandes &amp; Ordres de travail</button>
@@ -21,6 +32,59 @@
   <main class="container">
     <!-- ONGLET 1 : PARC EQUIPEMENTS & PLANS PREVENTIFS -->
     <div id="tab-parc" class="tab-panel active">
+      <section class="card">
+        <h2>Tableau de bord biomédical</h2>
+        <div class="kpi-grid">
+          <div class="kpi-card">
+            <svg class="kpi-icon" viewBox="0 0 36 36" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+              <circle cx="18" cy="18" r="16" fill="#ece9fa"/>
+              <rect x="9" y="10" width="18" height="12" rx="2" stroke="#4e449c" stroke-width="2.2"/>
+              <line x1="14" y1="26" x2="22" y2="26" stroke="#4e449c" stroke-width="2.2" stroke-linecap="round"/>
+            </svg>
+            <div>
+              <div id="kpi-total" class="kpi-value">0</div>
+              <div class="kpi-label">Équipements</div>
+            </div>
+          </div>
+
+          <div class="kpi-card">
+            <svg class="kpi-icon" viewBox="0 0 36 36" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+              <circle cx="18" cy="18" r="16" fill="#e1f5ee"/>
+              <path d="M11.5 18.5L16 23L25 13.5" stroke="#0f6e56" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+            </svg>
+            <div>
+              <div id="kpi-ok" class="kpi-value">0</div>
+              <div class="kpi-label">Opérationnels</div>
+            </div>
+          </div>
+
+          <div class="kpi-card">
+            <svg class="kpi-icon" viewBox="0 0 36 36" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+              <circle cx="18" cy="18" r="16" fill="#fde8e8"/>
+              <path d="M18 10L26.5 24.5H9.5L18 10Z" stroke="#9b1c1c" stroke-width="2.2" stroke-linejoin="round"/>
+              <line x1="18" y1="15" x2="18" y2="19.5" stroke="#9b1c1c" stroke-width="2.2" stroke-linecap="round"/>
+              <circle cx="18" cy="22.2" r="1.2" fill="#9b1c1c"/>
+            </svg>
+            <div>
+              <div id="kpi-panne" class="kpi-value">0</div>
+              <div class="kpi-label">En panne</div>
+            </div>
+          </div>
+
+          <div class="kpi-card">
+            <svg class="kpi-icon" viewBox="0 0 36 36" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+              <circle cx="18" cy="18" r="16" fill="#fff4e5"/>
+              <circle cx="18" cy="18" r="6" stroke="#b45309" stroke-width="2.2"/>
+              <path d="M18 9V11.5M18 24.5V27M9 18H11.5M24.5 18H27" stroke="#b45309" stroke-width="2.2" stroke-linecap="round"/>
+            </svg>
+            <div>
+              <div id="kpi-ot-ouverts" class="kpi-value">0</div>
+              <div class="kpi-label">OT en cours</div>
+            </div>
+          </div>
+        </div>
+      </section>
+
       <section class="card">
         <h2>Ajouter un équipement</h2>
         <form id="equipement-form">
@@ -58,10 +122,23 @@
       </section>
 
       <section id="fiche-equipement-card" class="card detail-card" style="display: none;"></section>
-      
+
       <section class="card">
         <h2>Parc d'équipements (<span id="count">0</span>)</h2>
         <p id="status-msg" class="item-meta" style="margin-bottom: 10px;"></p>
+
+        <div class="filters-bar">
+          <div class="filter-pills" role="group" aria-label="Filtrer par état">
+            <button type="button" class="filter-pill active" data-filter-statut="TOUS">Tous</button>
+            <button type="button" class="filter-pill" data-filter-statut="OPERATIONNEL">Opérationnels</button>
+            <button type="button" class="filter-pill" data-filter-statut="EN_PANNE">En panne</button>
+          </div>
+
+          <select id="filter-service" class="filter-select" aria-label="Filtrer par service">
+            <option value="TOUS">Tous les services</option>
+          </select>
+        </div>
+
         <ul id="equipement-list" class="list"></ul>
       </section>
 
