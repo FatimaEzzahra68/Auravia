@@ -1,4 +1,4 @@
-const CACHE_NAME = "auravia-v19";
+const CACHE_NAME = "auravia-v20";
 const ASSETS_TO_CACHE = [
   "./",
   "./index.html",
