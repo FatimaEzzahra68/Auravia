@@ -79,6 +79,29 @@ function formatDateFr(isoString) {
   return d.toLocaleString("fr-FR");
 }
 
+function formatMoney(amount) {
+  const val = Number(amount) || 0;
+  return `${val.toLocaleString("fr-FR", {
+    minimumFractionDigits: 0,
+    maximumFractionDigits: 2
+  })} MAD`;
+}
+
+function computeOtCosts(ot) {
+  const pieces = Array.isArray(ot.pieces) ? ot.pieces : [];
+  const coutPieces = pieces.reduce(
+    (sum, p) => sum + (Number(p.quantite) || 0) * (Number(p.coutUnitaire) || 0),
+    0
+  );
+  const coutMainOeuvre = Number(ot.coutMainOeuvre) || 0;
+  return {
+    pieces,
+    coutPieces,
+    coutMainOeuvre,
+    coutTotal: coutPieces + coutMainOeuvre
+  };
+}
+
 function formatAuthError(err) {
   const code = err?.code || "";
   if (code === "auth/email-already-in-use") {
@@ -262,6 +285,7 @@ function applySessionUI() {
   }
 
   renderEquipements(equipementsCache);
+  renderFinanceSection();
   renderTechniciens();
   renderServicesAdmin();
   renderUtilisateursAdmin();
@@ -386,7 +410,7 @@ document.querySelectorAll(".tab-btn").forEach((btn) => {
   });
 });
 
-// Éléments DOM — Parc, OT & Admin
+// Éléments DOM — Parc, OT, Finance & Admin
 const eqForm = document.getElementById("equipement-form");
 const eqList = document.getElementById("equipement-list");
 const eqCount = document.getElementById("count");
@@ -412,6 +436,18 @@ const demandeCount = document.getElementById("demande-count");
 const otList = document.getElementById("ot-list");
 const otCount = document.getElementById("ot-count");
 
+// Éléments DOM — Section Coûts & Suivi économique
+const finKpiTotal = document.getElementById("fin-kpi-total");
+const finKpiCuratif = document.getElementById("fin-kpi-curatif");
+const finKpiPreventif = document.getElementById("fin-kpi-preventif");
+const finKpiParc = document.getElementById("fin-kpi-parc");
+const finOtSelect = document.getElementById("fin-ot-select");
+const finMoOtSelect = document.getElementById("fin-mo-ot-select");
+const finPieceForm = document.getElementById("finance-piece-form");
+const finMoForm = document.getElementById("finance-mo-form");
+const finOtList = document.getElementById("finance-ot-list");
+const finEqList = document.getElementById("finance-eq-list");
+
 const techForm = document.getElementById("technicien-form");
 const techList = document.getElementById("technicien-list");
 const techCount = document.getElementById("tech-count");
@@ -423,13 +459,22 @@ const serviceAdminCount = document.getElementById("service-admin-count");
 const usersAdminList = document.getElementById("users-admin-list");
 const usersAdminCount = document.getElementById("users-admin-count");
 
-// Rapport d'intervention
+// Rapport d'intervention (avec coûts intégrés)
 function buildReportText(ot, eq) {
   const taches = Array.isArray(ot.taches) ? ot.taches : [];
   const lignesTaches =
     taches.length === 0
       ? ["  - Aucune tâche enregistrée"]
       : taches.map((t) => `  - [${t.realisee ? "X" : " "}] ${t.libelle}`);
+
+  const { pieces, coutPieces, coutMainOeuvre, coutTotal } = computeOtCosts(ot);
+  const lignesPieces =
+    pieces.length === 0
+      ? ["  - Aucune pièce facturée"]
+      : pieces.map(
+          (p) =>
+            `  - ${p.designation} (x${p.quantite}) : ${formatMoney((Number(p.quantite) || 0) * (Number(p.coutUnitaire) || 0))}`
+        );
 
   return [
     "==========================================",
@@ -457,6 +502,12 @@ function buildReportText(ot, eq) {
     "--- CHECKLIST DE MAINTENANCE ---",
     ...lignesTaches,
     "",
+    "--- COÛTS DE L'INTERVENTION ---",
+    ...lignesPieces,
+    `Sous-total pièces : ${formatMoney(coutPieces)}`,
+    `Main-d'œuvre      : ${formatMoney(coutMainOeuvre)}`,
+    `COÛT TOTAL OT     : ${formatMoney(coutTotal)}`,
+    "",
     "--- COMPTE RENDU D'INTERVENTION ---",
     ot.compteRendu || "Aucun compte rendu saisi pour le moment.",
     "=========================================="
@@ -471,6 +522,7 @@ function openReportModal(otId) {
   const eq = equipementsCache.find((e) => e.id === ot.equipementId) || null;
   const taches = Array.isArray(ot.taches) ? ot.taches : [];
   const nbRealisees = taches.filter((t) => t.realisee).length;
+  const { pieces, coutPieces, coutMainOeuvre, coutTotal } = computeOtCosts(ot);
 
   const existante = document.getElementById("report-modal-backdrop");
   if (existante) existante.remove();
@@ -495,7 +547,7 @@ function openReportModal(otId) {
         <div class="report-box"><strong>Service &amp; Criticité</strong><br>${escapeHtml(eq?.serviceNom || "—")} (${escapeHtml(eq?.criticite || "—")})</div>
         <div class="report-box"><strong>N° de série</strong><br>${escapeHtml(eq?.numeroSerie || "Non renseigné")}</div>
         <div class="report-box"><strong>Technicien</strong><br>${escapeHtml(ot.technicien || "Non assigné")}</div>
-        <div class="report-box"><strong>Dates</strong><br>Créé : ${escapeHtml(formatDateFr(ot.dateCreation))}<br>Clôturé : ${escapeHtml(ot.dateCloture ? formatDateFr(ot.dateCloture) : "En cours")}</div>
+        <div class="report-box"><strong>Coût total OT</strong><br><strong>${escapeHtml(formatMoney(coutTotal))}</strong></div>
       </div>
 
       <div class="report-section">
@@ -515,6 +567,15 @@ function openReportModal(otId) {
                 )
                 .join("")}</ul>`
         }
+      </div>
+
+      <div class="report-section">
+        <h3>Détail financier</h3>
+        <div class="report-box">
+          Pièces détachées (${pieces.length}) : <strong>${escapeHtml(formatMoney(coutPieces))}</strong><br>
+          Main-d'œuvre / prestation : <strong>${escapeHtml(formatMoney(coutMainOeuvre))}</strong><br>
+          Total intervention : <strong>${escapeHtml(formatMoney(coutTotal))}</strong>
+        </div>
       </div>
 
       <div class="report-section">
@@ -654,6 +715,7 @@ function renderFicheEquipement() {
   const plansEq = plansCache.filter((p) => p.equipementId === eq.id);
   const demandesEq = demandesCache.filter((d) => d.equipementId === eq.id);
   const otsEq = otsCache.filter((o) => o.equipementId === eq.id);
+  const coutCumuleEq = otsEq.reduce((sum, o) => sum + computeOtCosts(o).coutTotal, 0);
   const isEnPanne = eq.statut === "EN_PANNE";
 
   ficheCard.style.display = "block";
@@ -671,8 +733,8 @@ function renderFicheEquipement() {
       <div class="detail-box"><strong>N° de série</strong><br>${escapeHtml(eq.numeroSerie || "Non renseigné")}</div>
       <div class="detail-box"><strong>Mise en service</strong><br>${escapeHtml(eq.dateMiseEnService || "Non renseignée")}</div>
       <div class="detail-box"><strong>Service</strong><br>${escapeHtml(eq.serviceNom)}</div>
-      <div class="detail-box"><strong>Criticité</strong><br>${escapeHtml(eq.criticite)}</div>
-      <div class="detail-box"><strong>ID Firestore</strong><br><span class="item-meta">${escapeHtml(eq.id)}</span></div>
+      <div class="detail-box"><strong>Prix d'acquisition</strong><br>${eq.prixAchat ? escapeHtml(formatMoney(eq.prixAchat)) : "Non renseigné"}</div>
+      <div class="detail-box"><strong>Coût maintenance cumulé</strong><br><strong>${escapeHtml(formatMoney(coutCumuleEq))}</strong></div>
     </div>
 
     <div class="actions-row">
@@ -692,6 +754,10 @@ function renderFicheEquipement() {
         <div class="field">
           <label for="edit-serie">N° de série</label>
           <input id="edit-serie" type="text" value="${escapeHtml(eq.numeroSerie || "")}" />
+        </div>
+        <div class="field">
+          <label for="edit-prix-achat">Prix d'achat (MAD)</label>
+          <input id="edit-prix-achat" type="number" min="0" step="0.01" value="${escapeHtml(eq.prixAchat || "")}" />
         </div>
         <div class="field">
           <label for="edit-criticite">Criticité</label>
@@ -718,7 +784,8 @@ function renderFicheEquipement() {
               .map((o) => {
                 const nbTaches = Array.isArray(o.taches) ? o.taches.length : 0;
                 const nbOk = Array.isArray(o.taches) ? o.taches.filter((t) => t.realisee).length : 0;
-                return `<li class="item"><div><strong>${escapeHtml(o.numeroOT)}</strong> (${escapeHtml(o.type)}) — ${escapeHtml(o.titre)}<div class="item-meta">Statut : ${escapeHtml(o.statut)} | Technicien : ${escapeHtml(o.technicien || "Non assigné")} | Checklist : ${nbOk}/${nbTaches}</div></div></li>`;
+                const { coutTotal } = computeOtCosts(o);
+                return `<li class="item"><div><strong>${escapeHtml(o.numeroOT)}</strong> (${escapeHtml(o.type)}) — ${escapeHtml(o.titre)}<div class="item-meta">Statut : ${escapeHtml(o.statut)} | Technicien : ${escapeHtml(o.technicien || "Non assigné")} | Checklist : ${nbOk}/${nbTaches} | Coût : <strong>${escapeHtml(formatMoney(coutTotal))}</strong></div></div></li>`;
               })
               .join("")}</ul>`
       }
@@ -774,9 +841,11 @@ function renderFicheEquipement() {
   if (editForm) {
     editForm.addEventListener("submit", async (e) => {
       e.preventDefault();
+      const rawPrix = document.getElementById("edit-prix-achat").value;
       await updateDoc(doc(db, "equipements", eq.id), {
         serviceNom: document.getElementById("edit-service").value.trim(),
         numeroSerie: document.getElementById("edit-serie").value.trim(),
+        prixAchat: rawPrix === "" ? 0 : Number(rawPrix),
         criticite: document.getElementById("edit-criticite").value
       });
       editionFicheOuverte = false;
@@ -788,6 +857,7 @@ function renderEquipements(items) {
   refreshEquipementSelects(items);
   updateServiceFilterOptions(items);
   updateDashboardKpis();
+  renderFinanceSection();
 
   if (!hasMinRole("TECHNICIEN") || !eqList) return;
 
@@ -841,6 +911,192 @@ function renderEquipements(items) {
   renderFicheEquipement();
 }
 
+// =========================================================
+// SECTION COÛTS & SUIVI ÉCONOMIQUE
+// =========================================================
+function renderFinanceSection() {
+  if (!hasMinRole("TECHNICIEN")) return;
+
+  let totalGlobal = 0;
+  let totalCuratif = 0;
+  let totalPreventif = 0;
+
+  otsCache.forEach((ot) => {
+    const { coutTotal } = computeOtCosts(ot);
+    totalGlobal += coutTotal;
+    if (ot.type === "CURATIF") {
+      totalCuratif += coutTotal;
+    } else if (ot.type === "PREVENTIF") {
+      totalPreventif += coutTotal;
+    }
+  });
+
+  const valeurParc = equipementsCache.reduce(
+    (sum, eq) => sum + (Number(eq.prixAchat) || 0),
+    0
+  );
+
+  if (finKpiTotal) finKpiTotal.textContent = formatMoney(totalGlobal);
+  if (finKpiCuratif) finKpiCuratif.textContent = formatMoney(totalCuratif);
+  if (finKpiPreventif) finKpiPreventif.textContent = formatMoney(totalPreventif);
+  if (finKpiParc) finKpiParc.textContent = formatMoney(valeurParc);
+
+  // Mise à jour des listes déroulantes d'OT dans l'onglet Finance
+  const otOptionsHtml =
+    otsCache.length === 0
+      ? `<option value="">Aucun ordre de travail disponible</option>`
+      : otsCache
+          .map(
+            (ot) =>
+              `<option value="${escapeHtml(ot.id)}">${escapeHtml(ot.numeroOT)} (${escapeHtml(ot.type)}) — ${escapeHtml(ot.equipementLabel || ot.titre)}</option>`
+          )
+          .join("");
+
+  if (finOtSelect) {
+    const prev = finOtSelect.value;
+    finOtSelect.innerHTML = otOptionsHtml;
+    if (otsCache.some((o) => o.id === prev)) finOtSelect.value = prev;
+  }
+
+  if (finMoOtSelect) {
+    const prevMo = finMoOtSelect.value;
+    finMoOtSelect.innerHTML = otOptionsHtml;
+    if (otsCache.some((o) => o.id === prevMo)) finMoOtSelect.value = prevMo;
+  }
+
+  // Liste détaillée des OT et de leurs pièces
+  if (finOtList) {
+    finOtList.innerHTML = "";
+    if (otsCache.length === 0) {
+      finOtList.innerHTML = `<li class="item"><div class="item-meta">Aucun ordre de travail enregistré.</div></li>`;
+    } else {
+      otsCache.forEach((ot) => {
+        const { pieces, coutPieces, coutMainOeuvre, coutTotal } = computeOtCosts(ot);
+        const piecesHtml =
+          pieces.length === 0
+            ? `<div class="item-meta">Aucune pièce ajoutée.</div>`
+            : `<div class="finance-pieces-list">${pieces
+                .map(
+                  (p) => `
+                  <div class="finance-piece-row">
+                    <span><strong>${escapeHtml(p.designation)}</strong> — ${escapeHtml(p.quantite)} × ${escapeHtml(formatMoney(p.coutUnitaire))} = <strong>${escapeHtml(formatMoney((Number(p.quantite) || 0) * (Number(p.coutUnitaire) || 0)))}</strong></span>
+                    <button type="button" class="btn-small btn-danger-soft" data-del-piece="${escapeHtml(ot.id)}::${escapeHtml(p.id)}">Retirer</button>
+                  </div>
+                `
+                )
+                .join("")}</div>`;
+
+        const li = document.createElement("li");
+        li.className = "item";
+        li.style.flexDirection = "column";
+        li.style.alignItems = "stretch";
+        li.innerHTML = `
+          <div style="display:flex; justify-content:space-between; align-items:flex-start; gap:10px;">
+            <div>
+              <strong>${escapeHtml(ot.numeroOT)}</strong> (${escapeHtml(ot.type)}) — ${escapeHtml(ot.equipementLabel || "")}
+              <div class="item-meta">Pièces : ${escapeHtml(formatMoney(coutPieces))} | Main-d'œuvre : ${escapeHtml(formatMoney(coutMainOeuvre))}</div>
+            </div>
+            <span class="badge ${coutTotal > 0 ? "ok" : ""}">${escapeHtml(formatMoney(coutTotal))}</span>
+          </div>
+          ${piecesHtml}
+        `;
+        finOtList.appendChild(li);
+      });
+
+      finOtList.querySelectorAll("[data-del-piece]").forEach((btn) => {
+        btn.addEventListener("click", async () => {
+          const [otId, pieceId] = btn.dataset.delPiece.split("::");
+          const ot = otsCache.find((o) => o.id === otId);
+          if (!ot || !Array.isArray(ot.pieces)) return;
+          const majPieces = ot.pieces.filter((p) => p.id !== pieceId);
+          await updateDoc(doc(db, "ordresTravail", otId), { pieces: majPieces });
+        });
+      });
+    }
+  }
+
+  // Synthèse économique par équipement
+  if (finEqList) {
+    finEqList.innerHTML = "";
+    if (equipementsCache.length === 0) {
+      finEqList.innerHTML = `<li class="item"><div class="item-meta">Aucun équipement enregistré.</div></li>`;
+    } else {
+      equipementsCache.forEach((eq) => {
+        const otsEq = otsCache.filter((o) => o.equipementId === eq.id);
+        let curEq = 0;
+        let prevEq = 0;
+        otsEq.forEach((o) => {
+          const c = computeOtCosts(o).coutTotal;
+          if (o.type === "CURATIF") curEq += c;
+          else prevEq += c;
+        });
+        const totalEq = curEq + prevEq;
+        const prixAchat = Number(eq.prixAchat) || 0;
+        const ratio = prixAchat > 0 ? Math.round((totalEq / prixAchat) * 100) : null;
+        const alerteSeuil = ratio !== null && ratio >= 50;
+
+        const li = document.createElement("li");
+        li.className = "item";
+        li.innerHTML = `
+          <div>
+            <strong>${escapeHtml(eq.designation)}</strong> (${escapeHtml(eq.codeInventaire)}) — ${escapeHtml(eq.serviceNom)}
+            <div class="item-meta">
+              Préventif : ${escapeHtml(formatMoney(prevEq))} | Curatif : ${escapeHtml(formatMoney(curEq))} |
+              Achat : ${prixAchat > 0 ? escapeHtml(formatMoney(prixAchat)) : "Non renseigné"}
+              ${ratio !== null ? ` (${ratio}% du prix d'achat)` : ""}
+            </div>
+          </div>
+          <span class="badge ${alerteSeuil ? "alerte" : "ok"}">${escapeHtml(formatMoney(totalEq))}</span>
+        `;
+        finEqList.appendChild(li);
+      });
+    }
+  }
+}
+
+if (finPieceForm) {
+  finPieceForm.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    if (!hasMinRole("TECHNICIEN")) return;
+    const otId = finOtSelect.value;
+    const ot = otsCache.find((o) => o.id === otId);
+    if (!ot) return;
+
+    const designation = document.getElementById("fin-piece-nom").value.trim();
+    const quantite = Number(document.getElementById("fin-piece-qte").value) || 1;
+    const coutUnitaire = Number(document.getElementById("fin-piece-pu").value) || 0;
+    if (!designation) return;
+
+    const nouvellesPieces = [
+      ...(Array.isArray(ot.pieces) ? ot.pieces : []),
+      {
+        id: "piece-" + Date.now() + "-" + Math.random().toString(36).slice(2, 6),
+        designation,
+        quantite,
+        coutUnitaire
+      }
+    ];
+
+    await updateDoc(doc(db, "ordresTravail", otId), { pieces: nouvellesPieces });
+    document.getElementById("fin-piece-nom").value = "";
+    document.getElementById("fin-piece-qte").value = "1";
+    document.getElementById("fin-piece-pu").value = "";
+  });
+}
+
+if (finMoForm) {
+  finMoForm.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    if (!hasMinRole("TECHNICIEN")) return;
+    const otId = finMoOtSelect.value;
+    if (!otId) return;
+
+    const coutMainOeuvre = Number(document.getElementById("fin-mo-montant").value) || 0;
+    await updateDoc(doc(db, "ordresTravail", otId), { coutMainOeuvre });
+    document.getElementById("fin-mo-montant").value = "";
+  });
+}
+
 // Soumission de demande depuis le portail Soignant / Médecin / Personnel
 soignantForm.addEventListener("submit", async (e) => {
   e.preventDefault();
@@ -883,12 +1139,14 @@ onSnapshot(
 eqForm.addEventListener("submit", async (e) => {
   e.preventDefault();
   if (!hasMinRole("TECHNICIEN")) return;
+  const rawPrix = document.getElementById("prix-achat")?.value || "";
   await addDoc(equipementsRef, {
     codeInventaire: document.getElementById("code-inventaire").value.trim(),
     designation: document.getElementById("designation").value.trim(),
     marqueModele: document.getElementById("marque-modele").value.trim(),
     numeroSerie: document.getElementById("numero-serie").value.trim(),
     dateMiseEnService: document.getElementById("date-mise-service").value,
+    prixAchat: rawPrix === "" ? 0 : Number(rawPrix),
     serviceNom: document.getElementById("service-nom").value.trim(),
     criticite: document.getElementById("criticite").value,
     statut: "OPERATIONNEL",
@@ -944,6 +1202,8 @@ onSnapshot(
           titre: plan.titre,
           technicien: technicien.trim(),
           compteRendu: "",
+          pieces: [],
+          coutMainOeuvre: 0,
           taches: [
             { id: `tache-${baseId}-1`, libelle: "Inspection visuelle, câbles et accessoires", realisee: false },
             { id: `tache-${baseId}-2`, libelle: "Contrôle de sécurité électrique (IEC 62353)", realisee: false },
@@ -1029,6 +1289,8 @@ onSnapshot(
           titre: dem.descriptionPanne,
           technicien: technicien.trim(),
           compteRendu: "",
+          pieces: [],
+          coutMainOeuvre: 0,
           taches: [],
           dateCreation: new Date().toISOString()
         });
@@ -1079,6 +1341,7 @@ onSnapshot(
   (snapshot) => {
     otsCache = snapshot.docs.map((d) => ({ id: d.id, ...d.data() }));
     updateDashboardKpis();
+    renderFinanceSection();
     if (!hasMinRole("TECHNICIEN")) return;
     otList.innerHTML = "";
     otCount.textContent = otsCache.length;
@@ -1087,6 +1350,7 @@ onSnapshot(
       const estCloture = ot.statut === "CLOTURE";
       const taches = Array.isArray(ot.taches) ? ot.taches : [];
       const nbRealisees = taches.filter((t) => t.realisee).length;
+      const { coutTotal } = computeOtCosts(ot);
 
       const tachesHtml = taches
         .map(
@@ -1114,7 +1378,7 @@ onSnapshot(
         <div style="display:flex; justify-content:space-between; align-items:flex-start; gap:10px;">
           <div>
             <strong>${escapeHtml(ot.numeroOT)}</strong> (${escapeHtml(ot.type)}) — ${escapeHtml(ot.equipementLabel || "")}
-            <div class="item-meta">Objet : ${escapeHtml(ot.titre)} | Technicien : ${escapeHtml(ot.technicien || "Non assigné")} | Checklist : ${nbRealisees}/${taches.length}</div>
+            <div class="item-meta">Objet : ${escapeHtml(ot.titre)} | Technicien : ${escapeHtml(ot.technicien || "Non assigné")} | Checklist : ${nbRealisees}/${taches.length} | Coût : <strong>${escapeHtml(formatMoney(coutTotal))}</strong></div>
             ${ot.compteRendu ? `<div class="item-meta">Compte rendu : ${escapeHtml(ot.compteRendu)}</div>` : ""}
           </div>
           <span class="badge ${estCloture ? "ok" : ""}">${escapeHtml(ot.statut)}</span>
@@ -1137,6 +1401,7 @@ onSnapshot(
 
         <div class="actions-row">
           <button type="button" class="btn-secondary btn-small" data-open-report="${escapeHtml(ot.id)}">Rapport / Export</button>
+          <button type="button" class="btn-secondary btn-small" data-goto-finance="${escapeHtml(ot.id)}">Gérer les coûts</button>
           ${
             !estCloture
               ? `<button type="button" class="btn-secondary btn-small" data-cloturer="${escapeHtml(ot.id)}">Clôturer l'OT</button>`
@@ -1150,6 +1415,16 @@ onSnapshot(
     otList.querySelectorAll("[data-open-report]").forEach((btn) => {
       btn.addEventListener("click", () => {
         openReportModal(btn.dataset.openReport);
+      });
+    });
+
+    otList.querySelectorAll("[data-goto-finance]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const otId = btn.dataset.gotoFinance;
+        const finTab = document.querySelector('.tab-btn[data-tab="finance"]');
+        if (finTab) finTab.click();
+        if (finOtSelect) finOtSelect.value = otId;
+        if (finMoOtSelect) finMoOtSelect.value = otId;
       });
     });
 

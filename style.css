@@ -746,3 +746,26 @@ button:hover {
     display: none !important;
   }
 }
+.finance-form-row {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  gap: 12px;
+}
+
+.finance-pieces-list {
+  margin-top: 8px;
+  display: grid;
+  gap: 6px;
+}
+
+.finance-piece-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  background: #ffffff;
+  border: 1px solid #e2e8f0;
+  border-radius: 6px;
+  padding: 6px 10px;
+  font-size: 0.85rem;
+}

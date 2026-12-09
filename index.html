@@ -133,6 +133,7 @@
     <nav id="main-nav" class="tabs" aria-label="Navigation Auravia" style="display: none;">
       <button type="button" class="tab-btn active" data-tab="parc" data-role-min="TECHNICIEN">Parc &amp; Préventif</button>
       <button type="button" class="tab-btn" data-tab="ot" data-role-min="TECHNICIEN">Demandes &amp; Ordres de travail</button>
+      <button type="button" class="tab-btn" data-tab="finance" data-role-min="TECHNICIEN">Coûts &amp; Suivi économique</button>
       <button type="button" class="tab-btn" data-tab="admin" data-role-min="ING_BIOMED">Administration</button>
     </nav>
   </header>
@@ -262,6 +263,11 @@
             </div>
 
             <div class="field">
+              <label for="prix-achat">Prix d'acquisition (MAD)</label>
+              <input id="prix-achat" type="number" min="0" step="0.01" placeholder="Ex. 45000" />
+            </div>
+
+            <div class="field">
               <label for="service-nom">Service hospitalier</label>
               <input id="service-nom" list="services-datalist" type="text" placeholder="Ex. Réanimation" required />
               <datalist id="services-datalist"></datalist>
@@ -379,7 +385,101 @@
         </section>
       </div>
 
-      <!-- ONGLET 3 : ADMINISTRATION (INGÉNIEUR BIOMÉDICAL) -->
+      <!-- ONGLET 3 : COÛTS & SUIVI ÉCONOMIQUE -->
+      <div id="tab-finance" class="tab-panel" data-role-min="TECHNICIEN">
+        <section class="card">
+          <h2>Synthèse financière de la maintenance</h2>
+          <div class="kpi-grid">
+            <div class="kpi-card">
+              <div>
+                <div id="fin-kpi-total" class="kpi-value">0 MAD</div>
+                <div class="kpi-label">Coût total maintenance</div>
+              </div>
+            </div>
+
+            <div class="kpi-card">
+              <div>
+                <div id="fin-kpi-curatif" class="kpi-value">0 MAD</div>
+                <div class="kpi-label">Maintenance curative</div>
+              </div>
+            </div>
+
+            <div class="kpi-card">
+              <div>
+                <div id="fin-kpi-preventif" class="kpi-value">0 MAD</div>
+                <div class="kpi-label">Maintenance préventive</div>
+              </div>
+            </div>
+
+            <div class="kpi-card">
+              <div>
+                <div id="fin-kpi-parc" class="kpi-value">0 MAD</div>
+                <div class="kpi-label">Valeur d'acquisition parc</div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <section class="card">
+          <h2>Imputation des coûts sur un Ordre de travail</h2>
+          <p class="item-meta" style="margin-bottom: 12px;">
+            Ajoutez les pièces remplacées ou ajustez le coût de main-d'œuvre / prestataire : tous les totaux se recalculent automatiquement.
+          </p>
+          <form id="finance-piece-form">
+            <div class="field">
+              <label for="fin-ot-select">Ordre de travail concerné</label>
+              <select id="fin-ot-select" required></select>
+            </div>
+
+            <div class="finance-form-row">
+              <div class="field">
+                <label for="fin-piece-nom">Pièce détachée / Consommable</label>
+                <input id="fin-piece-nom" type="text" placeholder="Ex. Capteur SpO2 adulte" required />
+              </div>
+
+              <div class="field">
+                <label for="fin-piece-qte">Quantité</label>
+                <input id="fin-piece-qte" type="number" min="1" step="1" value="1" required />
+              </div>
+
+              <div class="field">
+                <label for="fin-piece-pu">Prix unitaire (MAD)</label>
+                <input id="fin-piece-pu" type="number" min="0" step="0.01" placeholder="Ex. 850" required />
+              </div>
+            </div>
+
+            <button type="submit">Ajouter la pièce à l'OT</button>
+          </form>
+
+          <form id="finance-mo-form" style="margin-top: 16px; padding-top: 14px; border-top: 1px dashed #cbd5e1;">
+            <div class="finance-form-row">
+              <div class="field">
+                <label for="fin-mo-ot-select">Ordre de travail (Main-d'œuvre / Prestataire)</label>
+                <select id="fin-mo-ot-select" required></select>
+              </div>
+
+              <div class="field">
+                <label for="fin-mo-montant">Coût main-d'œuvre / prestation (MAD)</label>
+                <input id="fin-mo-montant" type="number" min="0" step="0.01" placeholder="Ex. 400" required />
+              </div>
+            </div>
+
+            <button type="submit" class="btn-secondary">Enregistrer la main-d'œuvre</button>
+          </form>
+        </section>
+
+        <section class="card">
+          <h2>Détail économique par Ordre de travail</h2>
+          <ul id="finance-ot-list" class="list"></ul>
+        </section>
+
+        <section class="card">
+          <h2>Coût cumulé par équipement &amp; ratio d'amortissement</h2>
+          <ul id="finance-eq-list" class="list"></ul>
+        </section>
+      </div>
+
+      <!-- ONGLET 4 : ADMINISTRATION (INGÉNIEUR BIOMÉDICAL) -->
       <div id="tab-admin" class="tab-panel" data-role-min="ING_BIOMED">
         <section class="card">
           <h2>Techniciens biomédicaux (<span id="tech-count">0</span>)</h2>
