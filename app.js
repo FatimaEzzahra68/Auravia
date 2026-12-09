@@ -36,7 +36,6 @@ const demandesRef = collection(db, "demandesIntervention");
 const otRef = collection(db, "ordresTravail");
 const techniciensRef = collection(db, "techniciens");
 const servicesAdminRef = collection(db, "servicesHospitaliers");
-const utilisateursRef = collection(db, "utilisateurs");
 
 let equipementsCache = [];
 let plansCache = [];
@@ -44,7 +43,6 @@ let demandesCache = [];
 let otsCache = [];
 let techniciensCache = [];
 let servicesAdminCache = [];
-let utilisateursCache = [];
 
 let equipementSelectionneId = null;
 let editionFicheOuverte = false;
@@ -122,6 +120,22 @@ function formatAuthError(err) {
   }
   return err?.message || "Erreur d'authentification.";
 }
+
+// Navigation sous-onglets
+function activateSubtab(group, subtabId) {
+  document.querySelectorAll(`.subtab-btn[data-subtab-group="${group}"]`).forEach((btn) => {
+    btn.classList.toggle("active", btn.dataset.subtab === subtabId);
+  });
+  document.querySelectorAll(`.subpanel[data-subpanel-group="${group}"]`).forEach((panel) => {
+    panel.classList.toggle("active", panel.id === `subpanel-${subtabId}`);
+  });
+}
+
+document.querySelectorAll(".subtab-btn").forEach((btn) => {
+  btn.addEventListener("click", () => {
+    activateSubtab(btn.dataset.subtabGroup, btn.dataset.subtab);
+  });
+});
 
 // Éléments DOM — Authentification & Portails
 const loginScreen = document.getElementById("login-screen");
@@ -288,7 +302,6 @@ function applySessionUI() {
   renderFinanceSection();
   renderTechniciens();
   renderServicesAdmin();
-  renderUtilisateursAdmin();
 }
 
 // Connexion par Email + Mot de passe
@@ -398,7 +411,7 @@ btnLogout.addEventListener("click", async () => {
   await signOut(auth);
 });
 
-// Navigation par onglets
+// Navigation par onglets principaux
 document.querySelectorAll(".tab-btn").forEach((btn) => {
   btn.addEventListener("click", () => {
     const reqRole = btn.dataset.roleMin || "TECHNICIEN";
@@ -455,9 +468,6 @@ const techCount = document.getElementById("tech-count");
 const serviceAdminForm = document.getElementById("service-admin-form");
 const serviceAdminList = document.getElementById("service-admin-list");
 const serviceAdminCount = document.getElementById("service-admin-count");
-
-const usersAdminList = document.getElementById("users-admin-list");
-const usersAdminCount = document.getElementById("users-admin-count");
 
 // Rapport d'intervention (avec coûts intégrés)
 function buildReportText(ot, eq) {
@@ -829,6 +839,7 @@ function renderFicheEquipement() {
   document.getElementById("btn-fiche-panne").addEventListener("click", () => {
     demandeEqSelect.value = eq.id;
     document.querySelector('.tab-btn[data-tab="ot"]').click();
+    activateSubtab("ot", "ot-nouvelle");
     document.getElementById("demande-desc").focus();
   });
 
@@ -941,7 +952,6 @@ function renderFinanceSection() {
   if (finKpiPreventif) finKpiPreventif.textContent = formatMoney(totalPreventif);
   if (finKpiParc) finKpiParc.textContent = formatMoney(valeurParc);
 
-  // Mise à jour des listes déroulantes d'OT dans l'onglet Finance
   const otOptionsHtml =
     otsCache.length === 0
       ? `<option value="">Aucun ordre de travail disponible</option>`
@@ -964,7 +974,6 @@ function renderFinanceSection() {
     if (otsCache.some((o) => o.id === prevMo)) finMoOtSelect.value = prevMo;
   }
 
-  // Liste détaillée des OT et de leurs pièces
   if (finOtList) {
     finOtList.innerHTML = "";
     if (otsCache.length === 0) {
@@ -1015,7 +1024,6 @@ function renderFinanceSection() {
     }
   }
 
-  // Synthèse économique par équipement
   if (finEqList) {
     finEqList.innerHTML = "";
     if (equipementsCache.length === 0) {
@@ -1153,6 +1161,7 @@ eqForm.addEventListener("submit", async (e) => {
     dateCreation: new Date().toISOString()
   });
   eqForm.reset();
+  activateSubtab("parc", "parc-liste");
 });
 
 // 2. Plans préventifs
@@ -1304,6 +1313,8 @@ onSnapshot(
             statut: "EN_PANNE"
           });
         }
+
+        activateSubtab("ot", "ot-liste");
       });
     });
 
@@ -1333,6 +1344,7 @@ demandeForm.addEventListener("submit", async (e) => {
     dateCreation: new Date().toISOString()
   });
   demandeForm.reset();
+  activateSubtab("ot", "ot-demandes");
 });
 
 // 4. Ordres de travail
@@ -1423,6 +1435,7 @@ onSnapshot(
         const otId = btn.dataset.gotoFinance;
         const finTab = document.querySelector('.tab-btn[data-tab="finance"]');
         if (finTab) finTab.click();
+        activateSubtab("finance", "fin-saisie");
         if (finOtSelect) finOtSelect.value = otId;
         if (finMoOtSelect) finMoOtSelect.value = otId;
       });
@@ -1631,49 +1644,6 @@ serviceAdminForm.addEventListener("submit", async (e) => {
   });
   serviceAdminForm.reset();
 });
-
-// 7. Administration : Liste des comptes utilisateurs enregistrés
-function renderUtilisateursAdmin() {
-  if (!hasMinRole("ING_BIOMED") || !usersAdminList) return;
-  usersAdminCount.textContent = utilisateursCache.length;
-  usersAdminList.innerHTML = "";
-
-  if (utilisateursCache.length === 0) {
-    usersAdminList.innerHTML = `<li class="item"><div class="item-meta">Aucun compte utilisateur enregistré.</div></li>`;
-    return;
-  }
-
-  utilisateursCache.forEach((u) => {
-    const infoLigne =
-      u.role === "TECHNICIEN"
-        ? `Spécialité : ${escapeHtml(u.specialite || "—")}`
-        : u.role === "SOIGNANT"
-          ? `Service : ${escapeHtml(u.service || "—")}`
-          : "";
-
-    const li = document.createElement("li");
-    li.className = "item";
-    li.innerHTML = `
-      <div>
-        <strong>${escapeHtml(u.nom)}</strong> — ${escapeHtml(u.email || "")}
-        ${infoLigne ? `<div class="item-meta">${infoLigne}</div>` : ""}
-      </div>
-      <span class="badge">${escapeHtml(ROLE_LABELS[u.role] || u.role)}</span>
-    `;
-    usersAdminList.appendChild(li);
-  });
-}
-
-onSnapshot(
-  utilisateursRef,
-  (snapshot) => {
-    utilisateursCache = snapshot.docs.map((d) => ({ id: d.id, ...d.data() }));
-    renderUtilisateursAdmin();
-  },
-  (err) => {
-    logSnapshotError("utilisateurs", err);
-  }
-);
 
 // Initialisation
 applySessionUI();
