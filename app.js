@@ -30,6 +30,36 @@ const ROLE_LEVEL = {
   ING_BIOMED: 3
 };
 
+const DEMO_PROFILES = {
+  SOIGNANT: {
+    uid: "demo-soignant",
+    nom: "Dr. Salma Bennani",
+    role: "SOIGNANT",
+    service: "Réanimation Polyvalente",
+    specialite: "",
+    email: "soignant.demo@auravia.ma",
+    isDemo: true
+  },
+  TECHNICIEN: {
+    uid: "demo-technicien",
+    nom: "Karim El Mansouri",
+    role: "TECHNICIEN",
+    service: "",
+    specialite: "Réanimation & Imagerie",
+    email: "technicien.demo@auravia.ma",
+    isDemo: true
+  },
+  ING_BIOMED: {
+    uid: "demo-ing-biomed",
+    nom: "Ing. Fatima Ezzahra",
+    role: "ING_BIOMED",
+    service: "",
+    specialite: "",
+    email: "ingenieur.demo@auravia.ma",
+    isDemo: true
+  }
+};
+
 const equipementsRef = collection(db, "equipements");
 const preventifsRef = collection(db, "plansPreventifs");
 const demandesRef = collection(db, "demandesIntervention");
@@ -138,6 +168,10 @@ const loginForm = document.getElementById("login-form");
 const loginEmail = document.getElementById("login-email");
 const loginPassword = document.getElementById("login-password");
 
+const btnDemoSoignant = document.getElementById("btn-demo-soignant");
+const btnDemoTech = document.getElementById("btn-demo-tech");
+const btnDemoIng = document.getElementById("btn-demo-ing");
+
 const registerForm = document.getElementById("register-form");
 const regNom = document.getElementById("reg-nom");
 const regRole = document.getElementById("reg-role");
@@ -228,6 +262,28 @@ showRegisterTabBtn.addEventListener("click", () => {
 regRole.addEventListener("change", updateRegisterRoleFields);
 updateRegisterRoleFields();
 
+// Boutons de simulation rapide pour démonstration
+async function activateDemoRole(roleKey) {
+  const profile = DEMO_PROFILES[roleKey];
+  if (!profile) return;
+  showAuthError("");
+  if (auth.currentUser) {
+    await signOut(auth).catch(() => {});
+  }
+  currentUserProfile = { ...profile };
+  applySessionUI();
+}
+
+if (btnDemoSoignant) {
+  btnDemoSoignant.addEventListener("click", () => activateDemoRole("SOIGNANT"));
+}
+if (btnDemoTech) {
+  btnDemoTech.addEventListener("click", () => activateDemoRole("TECHNICIEN"));
+}
+if (btnDemoIng) {
+  btnDemoIng.addEventListener("click", () => activateDemoRole("ING_BIOMED"));
+}
+
 function applySessionUI() {
   if (!currentUserProfile) {
     loginScreen.style.display = "flex";
@@ -252,7 +308,8 @@ function applySessionUI() {
       : currentUserProfile.role === "TECHNICIEN"
         ? currentUserProfile.specialite || ""
         : "";
-  sessionUserLabel.textContent = `${currentUserProfile.nom}${detailSession ? " — " + detailSession : ""}`;
+  const demoTag = currentUserProfile.isDemo ? ` <span class="demo-pill">MODE DÉMO</span>` : "";
+  sessionUserLabel.innerHTML = `${escapeHtml(currentUserProfile.nom)}${detailSession ? " — " + escapeHtml(detailSession) : ""}${demoTag}`;
   sessionRoleBadge.textContent = ROLE_LABELS[currentUserProfile.role] || currentUserProfile.role;
 
   if (currentUserProfile.role === "SOIGNANT") {
@@ -358,6 +415,10 @@ registerForm.addEventListener("submit", async (e) => {
 // Écoute de l'état de session Firebase Auth
 onAuthStateChanged(auth, async (user) => {
   if (!user) {
+    if (currentUserProfile?.isDemo) {
+      applySessionUI();
+      return;
+    }
     currentUserProfile = null;
     equipementSelectionneId = null;
     editionFicheOuverte = false;
@@ -395,7 +456,14 @@ onAuthStateChanged(auth, async (user) => {
 });
 
 btnLogout.addEventListener("click", async () => {
-  await signOut(auth);
+  const wasDemo = Boolean(currentUserProfile?.isDemo);
+  currentUserProfile = null;
+  equipementSelectionneId = null;
+  editionFicheOuverte = false;
+  if (!wasDemo) {
+    await signOut(auth).catch(() => {});
+  }
+  applySessionUI();
 });
 
 // Navigation par onglets
@@ -941,7 +1009,6 @@ function renderFinanceSection() {
   if (finKpiPreventif) finKpiPreventif.textContent = formatMoney(totalPreventif);
   if (finKpiParc) finKpiParc.textContent = formatMoney(valeurParc);
 
-  // Mise à jour des listes déroulantes d'OT dans l'onglet Finance
   const otOptionsHtml =
     otsCache.length === 0
       ? `<option value="">Aucun ordre de travail disponible</option>`
@@ -964,7 +1031,6 @@ function renderFinanceSection() {
     if (otsCache.some((o) => o.id === prevMo)) finMoOtSelect.value = prevMo;
   }
 
-  // Liste détaillée des OT et de leurs pièces
   if (finOtList) {
     finOtList.innerHTML = "";
     if (otsCache.length === 0) {
@@ -1015,7 +1081,6 @@ function renderFinanceSection() {
     }
   }
 
-  // Synthèse économique par équipement
   if (finEqList) {
     finEqList.innerHTML = "";
     if (equipementsCache.length === 0) {
