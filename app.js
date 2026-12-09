@@ -31,18 +31,14 @@ const ROLE_LEVEL = {
 };
 
 const equipementsRef = collection(db, "equipements");
-const preventifsRef = collection(db, "plansPreventifs");
 const demandesRef = collection(db, "demandesIntervention");
 const otRef = collection(db, "ordresTravail");
 const techniciensRef = collection(db, "techniciens");
-const servicesAdminRef = collection(db, "servicesHospitaliers");
 
 let equipementsCache = [];
-let plansCache = [];
 let demandesCache = [];
 let otsCache = [];
 let techniciensCache = [];
-let servicesAdminCache = [];
 
 let equipementSelectionneId = null;
 let editionFicheOuverte = false;
@@ -61,6 +57,10 @@ function hasMinRole(minRole) {
   return (ROLE_LEVEL[currentUserProfile.role] || 0) >= (ROLE_LEVEL[minRole] || 0);
 }
 
+function hasExactRole(role) {
+  return currentUserProfile?.role === role;
+}
+
 function escapeHtml(value) {
   return String(value ?? "")
     .replaceAll("&", "&amp;")
@@ -75,6 +75,64 @@ function formatDateFr(isoString) {
   const d = new Date(isoString);
   if (Number.isNaN(d.getTime())) return isoString;
   return d.toLocaleString("fr-FR");
+}
+
+function formatShortDate(dateStr) {
+  if (!dateStr) return "Non renseignée";
+  const d = new Date(`${dateStr}T00:00:00`);
+  if (Number.isNaN(d.getTime())) return dateStr;
+  return d.toLocaleDateString("fr-FR");
+}
+
+function addMonthsIso(dateStr, monthsToAdd) {
+  const base = new Date(`${dateStr}T00:00:00`);
+  if (Number.isNaN(base.getTime())) return null;
+  const targetMonth = base.getMonth() + monthsToAdd;
+  const year = base.getFullYear() + Math.floor(targetMonth / 12);
+  const month = ((targetMonth % 12) + 12) % 12;
+  const maxDayInTargetMonth = new Date(year, month + 1, 0).getDate();
+  const day = Math.min(base.getDate(), maxDayInTargetMonth);
+  const result = new Date(year, month, day);
+  return result.toISOString().slice(0, 10);
+}
+
+/**
+ * Calcule la planification trimestrielle (+3 mois / trimestre)
+ * à partir de la date de mise en service d'un équipement.
+ */
+function computeQuarterlySchedule(eq) {
+  if (!eq.dateMiseEnService) {
+    return {
+      hasDate: false,
+      trimestreActuel: 0,
+      prochaineEcheance: null,
+      statutEcheance: "DATE_MANQUANTE"
+    };
+  }
+
+  const todayIso = new Date().toISOString().slice(0, 10);
+  let trimestre = 1;
+  let echeance = addMonthsIso(eq.dateMiseEnService, trimestre * 3);
+
+  while (echeance && echeance < todayIso && trimestre < 200) {
+    trimestre += 1;
+    echeance = addMonthsIso(eq.dateMiseEnService, trimestre * 3);
+  }
+
+  const now = new Date(`${todayIso}T00:00:00`);
+  const due = echeance ? new Date(`${echeance}T00:00:00`) : null;
+  const diffDays = due ? Math.ceil((due - now) / (1000 * 60 * 60 * 24)) : 999;
+
+  let statutEcheance = "PLANIFIE";
+  if (diffDays <= 0) statutEcheance = "A_REALISER";
+  else if (diffDays <= 15) statutEcheance = "BIENTOT";
+
+  return {
+    hasDate: true,
+    trimestreActuel: trimestre,
+    prochaineEcheance: echeance,
+    statutEcheance
+  };
 }
 
 function formatMoney(amount) {
@@ -133,6 +191,8 @@ function activateSubtab(group, subtabId) {
 
 document.querySelectorAll(".subtab-btn").forEach((btn) => {
   btn.addEventListener("click", () => {
+    const exactRole = btn.dataset.roleExact;
+    if (exactRole && !hasExactRole(exactRole)) return;
     activateSubtab(btn.dataset.subtabGroup, btn.dataset.subtab);
   });
 });
@@ -292,6 +352,17 @@ function applySessionUI() {
     btn.style.display = hasMinRole(reqRole) ? "" : "none";
   });
 
+  // Visibilité stricte des éléments réservés à l'ingénieur biomédical (ex. + Ajouter un équipement)
+  document.querySelectorAll("[data-role-exact]").forEach((el) => {
+    const allowed = hasExactRole(el.dataset.roleExact);
+    el.style.display = allowed ? "" : "none";
+  });
+
+  const activeSubtabBtn = document.querySelector('.subtab-btn[data-subtab-group="parc"].active');
+  if (activeSubtabBtn && activeSubtabBtn.style.display === "none") {
+    activateSubtab("parc", "parc-liste");
+  }
+
   const activeTabBtn = document.querySelector("#main-nav .tab-btn.active");
   if (!activeTabBtn || activeTabBtn.style.display === "none") {
     const fallbackBtn = document.querySelector('#main-nav .tab-btn[data-tab="parc"]');
@@ -304,7 +375,6 @@ function applySessionUI() {
   renderOts();
   renderFinanceSection();
   renderTechniciens();
-  renderServicesAdmin();
 }
 
 // Connexion par Email + Mot de passe
@@ -432,8 +502,6 @@ const eqList = document.getElementById("equipement-list");
 const eqCount = document.getElementById("count");
 const statusMsg = document.getElementById("status-msg");
 const ficheCard = document.getElementById("fiche-equipement-card");
-const prevEqSelect = document.getElementById("prev-equipement");
-const demandeEqSelect = document.getElementById("demande-equipement");
 const filterServiceSelect = document.getElementById("filter-service");
 const servicesDatalist = document.getElementById("services-datalist");
 
@@ -442,10 +510,8 @@ const kpiOk = document.getElementById("kpi-ok");
 const kpiPanne = document.getElementById("kpi-panne");
 const kpiOtOuverts = document.getElementById("kpi-ot-ouverts");
 
-const prevForm = document.getElementById("preventif-form");
 const prevList = document.getElementById("preventif-list");
 
-const demandeForm = document.getElementById("demande-form");
 const demandeList = document.getElementById("demande-list");
 const demandeCount = document.getElementById("demande-count");
 
@@ -464,13 +530,8 @@ const finMoForm = document.getElementById("finance-mo-form");
 const finOtList = document.getElementById("finance-ot-list");
 const finEqList = document.getElementById("finance-eq-list");
 
-const techForm = document.getElementById("technicien-form");
 const techList = document.getElementById("technicien-list");
 const techCount = document.getElementById("tech-count");
-
-const serviceAdminForm = document.getElementById("service-admin-form");
-const serviceAdminList = document.getElementById("service-admin-list");
-const serviceAdminCount = document.getElementById("service-admin-count");
 
 // Rapport d'intervention (avec coûts intégrés)
 function buildReportText(ot, eq) {
@@ -650,9 +711,7 @@ if (filterServiceSelect) {
 }
 
 function updateServiceFilterOptions(items) {
-  const servicesFromEq = items.map((eq) => eq.serviceNom).filter(Boolean);
-  const servicesFromAdmin = servicesAdminCache.map((s) => s.nom).filter(Boolean);
-  const services = [...new Set([...servicesFromAdmin, ...servicesFromEq])];
+  const services = [...new Set(items.map((eq) => eq.serviceNom).filter(Boolean))];
 
   if (servicesDatalist) {
     servicesDatalist.innerHTML = services
@@ -703,8 +762,6 @@ function refreshEquipementSelects(items) {
           )
           .join("");
 
-  if (prevEqSelect) prevEqSelect.innerHTML = optionsHtml;
-  if (demandeEqSelect) demandeEqSelect.innerHTML = optionsHtml;
   if (soignantEqSelect) soignantEqSelect.innerHTML = optionsHtml;
 }
 
@@ -725,7 +782,7 @@ function renderFicheEquipement() {
     return;
   }
 
-  const plansEq = plansCache.filter((p) => p.equipementId === eq.id);
+  const schedule = computeQuarterlySchedule(eq);
   const demandesEq = demandesCache.filter((d) => d.equipementId === eq.id);
   const otsEq = otsCache.filter((o) => o.equipementId === eq.id);
   const coutCumuleEq = otsEq.reduce((sum, o) => sum + computeOtCosts(o).coutTotal, 0);
@@ -744,25 +801,33 @@ function renderFicheEquipement() {
     <div class="detail-grid">
       <div class="detail-box"><strong>Marque / Modèle</strong><br>${escapeHtml(eq.marqueModele)}</div>
       <div class="detail-box"><strong>N° de série</strong><br>${escapeHtml(eq.numeroSerie || "Non renseigné")}</div>
-      <div class="detail-box"><strong>Mise en service</strong><br>${escapeHtml(eq.dateMiseEnService || "Non renseignée")}</div>
+      <div class="detail-box"><strong>Mise en service</strong><br>${escapeHtml(formatShortDate(eq.dateMiseEnService))}</div>
+      <div class="detail-box"><strong>Prochain préventif (Trim. ${schedule.trimestreActuel || "—"})</strong><br>${schedule.hasDate ? escapeHtml(formatShortDate(schedule.prochaineEcheance)) : "Date mise en service requise"}</div>
       <div class="detail-box"><strong>Service</strong><br>${escapeHtml(eq.serviceNom)}</div>
       <div class="detail-box"><strong>Prix d'acquisition</strong><br>${eq.prixAchat ? escapeHtml(formatMoney(eq.prixAchat)) : "Non renseigné"}</div>
       <div class="detail-box"><strong>Coût maintenance cumulé</strong><br><strong>${escapeHtml(formatMoney(coutCumuleEq))}</strong></div>
     </div>
 
     <div class="actions-row">
-      <button type="button" class="btn-secondary btn-small" id="btn-fiche-panne">Signaler une panne</button>
-      <button type="button" class="btn-secondary btn-small" id="btn-toggle-edit-eq">${editionFicheOuverte ? "Annuler l'édition" : "Modifier la fiche"}</button>
+      ${
+        hasExactRole("ING_BIOMED")
+          ? `<button type="button" class="btn-secondary btn-small" id="btn-toggle-edit-eq">${editionFicheOuverte ? "Annuler l'édition" : "Modifier la fiche"}</button>`
+          : ""
+      }
       <button type="button" class="btn-small btn-danger-soft" id="btn-fermer-fiche">Fermer la fiche</button>
     </div>
 
     ${
-      editionFicheOuverte
+      editionFicheOuverte && hasExactRole("ING_BIOMED")
         ? `
       <form id="edit-eq-form" class="edit-inline-form">
         <div class="field">
           <label for="edit-service">Service</label>
           <input id="edit-service" type="text" value="${escapeHtml(eq.serviceNom)}" required />
+        </div>
+        <div class="field">
+          <label for="edit-mise-service">Date de mise en service</label>
+          <input id="edit-mise-service" type="date" value="${escapeHtml(eq.dateMiseEnService || "")}" required />
         </div>
         <div class="field">
           <label for="edit-serie">N° de série</label>
@@ -817,20 +882,6 @@ function renderFicheEquipement() {
               .join("")}</ul>`
       }
     </div>
-
-    <div class="detail-section">
-      <h3>Plans préventifs (${plansEq.length})</h3>
-      ${
-        plansEq.length === 0
-          ? `<div class="item-meta">Aucun plan préventif associé.</div>`
-          : `<ul class="list">${plansEq
-              .map(
-                (p) =>
-                  `<li class="item"><div><strong>${escapeHtml(p.titre)}</strong><div class="item-meta">Périodicité : ${escapeHtml(p.periodicite)} | Échéance : ${escapeHtml(p.prochaineEcheance)}</div></div></li>`
-              )
-              .join("")}</ul>`
-      }
-    </div>
   `;
 
   document.getElementById("btn-fermer-fiche").addEventListener("click", () => {
@@ -839,25 +890,23 @@ function renderFicheEquipement() {
     ficheCard.style.display = "none";
   });
 
-  document.getElementById("btn-fiche-panne").addEventListener("click", () => {
-    demandeEqSelect.value = eq.id;
-    document.querySelector('.tab-btn[data-tab="ot"]').click();
-    activateSubtab("ot", "ot-nouvelle");
-    document.getElementById("demande-desc").focus();
-  });
-
-  document.getElementById("btn-toggle-edit-eq").addEventListener("click", () => {
-    editionFicheOuverte = !editionFicheOuverte;
-    renderFicheEquipement();
-  });
+  const btnEdit = document.getElementById("btn-toggle-edit-eq");
+  if (btnEdit) {
+    btnEdit.addEventListener("click", () => {
+      editionFicheOuverte = !editionFicheOuverte;
+      renderFicheEquipement();
+    });
+  }
 
   const editForm = document.getElementById("edit-eq-form");
   if (editForm) {
     editForm.addEventListener("submit", async (e) => {
       e.preventDefault();
+      if (!hasExactRole("ING_BIOMED")) return;
       const rawPrix = document.getElementById("edit-prix-achat").value;
       await updateDoc(doc(db, "equipements", eq.id), {
         serviceNom: document.getElementById("edit-service").value.trim(),
+        dateMiseEnService: document.getElementById("edit-mise-service").value,
         numeroSerie: document.getElementById("edit-serie").value.trim(),
         prixAchat: rawPrix === "" ? 0 : Number(rawPrix),
         criticite: document.getElementById("edit-criticite").value
@@ -871,6 +920,7 @@ function renderEquipements(items) {
   refreshEquipementSelects(items);
   updateServiceFilterOptions(items);
   updateDashboardKpis();
+  renderPreventifs();
   renderFinanceSection();
 
   if (!hasMinRole("TECHNICIEN") || !eqList) return;
@@ -901,7 +951,7 @@ function renderEquipements(items) {
     li.innerHTML = `
       <div>
         <strong>${escapeHtml(eq.designation)}</strong> (${escapeHtml(eq.codeInventaire)})
-        <div class="item-meta">${escapeHtml(eq.marqueModele)} — Service : ${escapeHtml(eq.serviceNom)} — État : ${escapeHtml(eq.statut || "OPERATIONNEL")}</div>
+        <div class="item-meta">${escapeHtml(eq.marqueModele)} — Service : ${escapeHtml(eq.serviceNom)} — Mise en service : ${escapeHtml(formatShortDate(eq.dateMiseEnService))} — État : ${escapeHtml(eq.statut || "OPERATIONNEL")}</div>
         <div class="actions-row">
           <button type="button" class="btn-secondary btn-small" data-open-fiche="${escapeHtml(eq.id)}">Voir fiche</button>
         </div>
@@ -923,6 +973,101 @@ function renderEquipements(items) {
   });
 
   renderFicheEquipement();
+}
+
+// =========================================================
+// PLANIFICATION PRÉVENTIVE TRIMESTRIELLE AUTOMATIQUE
+// =========================================================
+function renderPreventifs() {
+  if (!hasMinRole("TECHNICIEN") || !prevList) return;
+  prevList.innerHTML = "";
+
+  if (equipementsCache.length === 0) {
+    prevList.innerHTML = `<li class="item"><div class="item-meta">Aucun équipement dans le parc.</div></li>`;
+    return;
+  }
+
+  equipementsCache.forEach((eq) => {
+    const schedule = computeQuarterlySchedule(eq);
+    let badgeClass = "ok";
+    let badgeText = "TRIMESTRIEL";
+
+    if (!schedule.hasDate) {
+      badgeClass = "alerte";
+      badgeText = "DATE MANQUANTE";
+    } else if (schedule.statutEcheance === "A_REALISER") {
+      badgeClass = "alerte";
+      badgeText = "À RÉALISER";
+    } else if (schedule.statutEcheance === "BIENTOT") {
+      badgeClass = "";
+      badgeText = "ÉCHÉANCE PROCHE";
+    }
+
+    const eqLabel = `${eq.codeInventaire} — ${eq.designation} (${eq.serviceNom})`;
+    const li = document.createElement("li");
+    li.className = "item";
+    li.innerHTML = `
+      <div>
+        <strong>${escapeHtml(eq.designation)}</strong> (${escapeHtml(eq.codeInventaire)}) — ${escapeHtml(eq.serviceNom)}
+        <div class="item-meta">
+          Mise en service : <strong>${escapeHtml(formatShortDate(eq.dateMiseEnService))}</strong> |
+          Périodicité : <strong>Trimestrielle (3 mois)</strong> |
+          ${
+            schedule.hasDate
+              ? `Trimestre n°${schedule.trimestreActuel} — Prochaine échéance : <strong>${escapeHtml(formatShortDate(schedule.prochaineEcheance))}</strong>`
+              : `<em>Renseignez la date de mise en service pour calculer automatiquement les trimestres.</em>`
+          }
+        </div>
+        ${
+          schedule.hasDate
+            ? `<div class="actions-row"><button type="button" class="btn-secondary btn-small" data-gen-ot-eq="${escapeHtml(eq.id)}">Générer OT préventif (Trim. ${schedule.trimestreActuel})</button></div>`
+            : ""
+        }
+      </div>
+      <span class="badge ${badgeClass}">${escapeHtml(badgeText)}</span>
+    `;
+    prevList.appendChild(li);
+  });
+
+  prevList.querySelectorAll("[data-gen-ot-eq]").forEach((btn) => {
+    btn.addEventListener("click", async () => {
+      const eq = equipementsCache.find((e) => e.id === btn.dataset.genOtEq);
+      if (!eq) return;
+
+      const schedule = computeQuarterlySchedule(eq);
+      const defaultTech =
+        currentUserProfile?.role === "TECHNICIEN"
+          ? currentUserProfile.nom
+          : techniciensCache[0]?.nom || "Technicien biomédical";
+      const technicien =
+        prompt("Technicien biomédical assigné à cet OT préventif :", defaultTech) ||
+        "Non assigné";
+      const baseId = Date.now();
+      const eqLabel = `${eq.codeInventaire} — ${eq.designation} (${eq.serviceNom})`;
+
+      await addDoc(otRef, {
+        numeroOT: "OT-PREV-" + baseId.toString().slice(-4),
+        type: "PREVENTIF",
+        statut: "EN_COURS",
+        equipementId: eq.id,
+        equipementLabel: eqLabel,
+        titre: `Maintenance préventive trimestrielle (Trim. ${schedule.trimestreActuel} — échéance ${formatShortDate(schedule.prochaineEcheance)})`,
+        technicien: technicien.trim(),
+        compteRendu: "",
+        pieces: [],
+        coutMainOeuvre: 0,
+        taches: [
+          { id: `tache-${baseId}-1`, libelle: "Inspection visuelle, câbles et accessoires", realisee: false },
+          { id: `tache-${baseId}-2`, libelle: "Contrôle de sécurité électrique (IEC 62353)", realisee: false },
+          { id: `tache-${baseId}-3`, libelle: "Test fonctionnel et vérification calibration", realisee: false }
+        ],
+        dateCreation: new Date().toISOString()
+      });
+
+      document.querySelector('.tab-btn[data-tab="ot"]').click();
+      activateSubtab("ot", "ot-liste");
+    });
+  });
 }
 
 // =========================================================
@@ -1108,10 +1253,10 @@ if (finMoForm) {
   });
 }
 
-// Soumission de demande depuis le portail Soignant / Médecin / Personnel
+// Soumission de demande : réservée exclusivement au profil SOIGNANT
 soignantForm.addEventListener("submit", async (e) => {
   e.preventDefault();
-  if (!currentUserProfile) return;
+  if (!hasExactRole("SOIGNANT")) return;
   const eqId = soignantEqSelect.value;
   const eqLabel = soignantEqSelect.options[soignantEqSelect.selectedIndex]?.text || "";
   if (!eqId) return;
@@ -1132,7 +1277,7 @@ soignantForm.addEventListener("submit", async (e) => {
   soignantFeedback.textContent = "Demande transmise au service biomédical.";
 });
 
-// 1. Équipements
+// 1. Équipements (ajout réservé strictement à ING_BIOMED)
 onSnapshot(
   equipementsRef,
   (snapshot) => {
@@ -1147,122 +1292,36 @@ onSnapshot(
   }
 );
 
-eqForm.addEventListener("submit", async (e) => {
-  e.preventDefault();
-  if (!hasMinRole("TECHNICIEN")) return;
-  const rawPrix = document.getElementById("prix-achat")?.value || "";
-  await addDoc(equipementsRef, {
-    codeInventaire: document.getElementById("code-inventaire").value.trim(),
-    designation: document.getElementById("designation").value.trim(),
-    marqueModele: document.getElementById("marque-modele").value.trim(),
-    numeroSerie: document.getElementById("numero-serie").value.trim(),
-    dateMiseEnService: document.getElementById("date-mise-service").value,
-    prixAchat: rawPrix === "" ? 0 : Number(rawPrix),
-    serviceNom: document.getElementById("service-nom").value.trim(),
-    criticite: document.getElementById("criticite").value,
-    statut: "OPERATIONNEL",
-    dateCreation: new Date().toISOString()
-  });
-  eqForm.reset();
-  activateSubtab("parc", "parc-liste");
-});
-
-// 2. Plans préventifs
-function renderPreventifs() {
-  if (!hasMinRole("TECHNICIEN") || !prevList) return;
-  prevList.innerHTML = "";
-
-  plansCache.forEach((plan) => {
-    const li = document.createElement("li");
-    li.className = "item";
-    li.innerHTML = `
-      <div>
-        <strong>${escapeHtml(plan.titre)}</strong> — ${escapeHtml(plan.equipementLabel || "")}
-        <div class="item-meta">Périodicité : ${escapeHtml(plan.periodicite)} | Échéance : ${escapeHtml(plan.prochaineEcheance)}</div>
-        <div class="actions-row">
-          <button type="button" class="btn-secondary" data-gen-ot="${escapeHtml(plan.id)}">Générer OT préventif</button>
-        </div>
-      </div>
-      <span class="badge">PRÉVENTIF</span>
-    `;
-    prevList.appendChild(li);
-  });
-
-  prevList.querySelectorAll("[data-gen-ot]").forEach((btn) => {
-    btn.addEventListener("click", async () => {
-      const plan = plansCache.find((p) => p.id === btn.dataset.genOt);
-      if (!plan) return;
-
-      const defaultTech =
-        currentUserProfile?.role === "TECHNICIEN"
-          ? currentUserProfile.nom
-          : techniciensCache[0]?.nom || "Technicien biomédical";
-      const technicien =
-        prompt("Technicien biomédical assigné à cet OT préventif :", defaultTech) ||
-        "Non assigné";
-      const baseId = Date.now();
-
-      await addDoc(otRef, {
-        numeroOT: "OT-PREV-" + baseId.toString().slice(-4),
-        type: "PREVENTIF",
-        statut: "EN_COURS",
-        equipementId: plan.equipementId,
-        equipementLabel: plan.equipementLabel,
-        titre: plan.titre,
-        technicien: technicien.trim(),
-        compteRendu: "",
-        pieces: [],
-        coutMainOeuvre: 0,
-        taches: [
-          { id: `tache-${baseId}-1`, libelle: "Inspection visuelle, câbles et accessoires", realisee: false },
-          { id: `tache-${baseId}-2`, libelle: "Contrôle de sécurité électrique (IEC 62353)", realisee: false },
-          { id: `tache-${baseId}-3`, libelle: "Test fonctionnel et vérification calibration", realisee: false }
-        ],
-        dateCreation: new Date().toISOString()
-      });
-      alert("Ordre de travail préventif créé avec sa checklist standard !");
+if (eqForm) {
+  eqForm.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    if (!hasExactRole("ING_BIOMED")) return;
+    const rawPrix = document.getElementById("prix-achat")?.value || "";
+    await addDoc(equipementsRef, {
+      codeInventaire: document.getElementById("code-inventaire").value.trim(),
+      designation: document.getElementById("designation").value.trim(),
+      marqueModele: document.getElementById("marque-modele").value.trim(),
+      numeroSerie: document.getElementById("numero-serie").value.trim(),
+      dateMiseEnService: document.getElementById("date-mise-service").value,
+      prixAchat: rawPrix === "" ? 0 : Number(rawPrix),
+      serviceNom: document.getElementById("service-nom").value.trim(),
+      criticite: document.getElementById("criticite").value,
+      statut: "OPERATIONNEL",
+      dateCreation: new Date().toISOString()
     });
+    eqForm.reset();
+    activateSubtab("parc", "parc-liste");
   });
 }
 
-onSnapshot(
-  preventifsRef,
-  (snapshot) => {
-    plansCache = snapshot.docs.map((d) => ({ id: d.id, ...d.data() }));
-    renderPreventifs();
-    renderFicheEquipement();
-  },
-  (err) => {
-    logSnapshotError("plansPreventifs", err);
-  }
-);
-
-prevForm.addEventListener("submit", async (e) => {
-  e.preventDefault();
-  if (!hasMinRole("TECHNICIEN")) return;
-  const eqId = prevEqSelect.value;
-  const eqLabel = prevEqSelect.options[prevEqSelect.selectedIndex]?.text || "";
-  if (!eqId) return;
-
-  await addDoc(preventifsRef, {
-    equipementId: eqId,
-    equipementLabel: eqLabel,
-    titre: document.getElementById("prev-titre").value.trim(),
-    periodicite: document.getElementById("prev-periodicite").value,
-    prochaineEcheance: document.getElementById("prev-echeance").value,
-    actif: true
-  });
-  prevForm.reset();
-});
-
-// 3. Demandes d'intervention
+// 2. Demandes d'intervention reçues (création réservée au SOIGNANT ; prise en charge par TECHNICIEN / ING_BIOMED)
 function renderDemandes() {
   if (!hasMinRole("TECHNICIEN") || !demandeList || !demandeCount) return;
   demandeList.innerHTML = "";
   demandeCount.textContent = demandesCache.length;
 
   if (demandesCache.length === 0) {
-    demandeList.innerHTML = `<li class="item"><div class="item-meta">Aucune demande d'intervention pour le moment.</div></li>`;
+    demandeList.innerHTML = `<li class="item"><div class="item-meta">Aucune demande d'intervention reçue pour le moment.</div></li>`;
     return;
   }
 
@@ -1339,29 +1398,7 @@ onSnapshot(
   }
 );
 
-demandeForm.addEventListener("submit", async (e) => {
-  e.preventDefault();
-  if (!hasMinRole("TECHNICIEN")) return;
-  const eqId = demandeEqSelect.value;
-  const eqLabel = demandeEqSelect.options[demandeEqSelect.selectedIndex]?.text || "";
-  if (!eqId) return;
-
-  await addDoc(demandesRef, {
-    equipementId: eqId,
-    equipementLabel: eqLabel,
-    demandeur: document.getElementById("demande-demandeur").value.trim(),
-    priorite: document.getElementById("demande-priorite").value,
-    descriptionPanne: document.getElementById("demande-desc").value.trim(),
-    statut: "NOUVELLE",
-    creeParUid: currentUserProfile?.uid || "",
-    creeParRole: currentUserProfile?.role || "TECHNICIEN",
-    dateCreation: new Date().toISOString()
-  });
-  demandeForm.reset();
-  activateSubtab("ot", "ot-demandes");
-});
-
-// 4. Ordres de travail
+// 3. Ordres de travail
 function renderOts() {
   if (!hasMinRole("TECHNICIEN") || !otList || !otCount) return;
   otList.innerHTML = "";
@@ -1562,14 +1599,14 @@ onSnapshot(
   }
 );
 
-// 5. Administration : Techniciens biomédicaux
+// 4. Administration : Techniciens inscrits (consultation & retrait uniquement)
 function renderTechniciens() {
   if (!hasMinRole("ING_BIOMED") || !techList) return;
   techCount.textContent = techniciensCache.length;
   techList.innerHTML = "";
 
   if (techniciensCache.length === 0) {
-    techList.innerHTML = `<li class="item"><div class="item-meta">Aucun technicien enregistré.</div></li>`;
+    techList.innerHTML = `<li class="item"><div class="item-meta">Aucun technicien inscrit.</div></li>`;
     return;
   }
 
@@ -1588,6 +1625,7 @@ function renderTechniciens() {
 
   techList.querySelectorAll("[data-del-tech]").forEach((btn) => {
     btn.addEventListener("click", async () => {
+      if (!hasMinRole("ING_BIOMED")) return;
       await deleteDoc(doc(db, "techniciens", btn.dataset.delTech));
     });
   });
@@ -1603,69 +1641,6 @@ onSnapshot(
     logSnapshotError("techniciens", err);
   }
 );
-
-techForm.addEventListener("submit", async (e) => {
-  e.preventDefault();
-  if (!hasMinRole("ING_BIOMED")) return;
-  await addDoc(techniciensRef, {
-    nom: document.getElementById("tech-nom").value.trim(),
-    specialite: document.getElementById("tech-specialite").value.trim()
-  });
-  techForm.reset();
-});
-
-// 6. Administration : Services hospitaliers
-function renderServicesAdmin() {
-  updateServiceFilterOptions(equipementsCache);
-  if (!hasMinRole("ING_BIOMED") || !serviceAdminList) return;
-  serviceAdminCount.textContent = servicesAdminCache.length;
-  serviceAdminList.innerHTML = "";
-
-  if (servicesAdminCache.length === 0) {
-    serviceAdminList.innerHTML = `<li class="item"><div class="item-meta">Aucun service administratif enregistré.</div></li>`;
-    return;
-  }
-
-  servicesAdminCache.forEach((srv) => {
-    const li = document.createElement("li");
-    li.className = "item";
-    li.innerHTML = `
-      <div>
-        <strong>${escapeHtml(srv.nom)}</strong>
-        <div class="item-meta">Responsable : ${escapeHtml(srv.responsable || "Non précisé")}</div>
-      </div>
-      <button type="button" class="btn-small btn-danger-soft" data-del-srv="${escapeHtml(srv.id)}">Retirer</button>
-    `;
-    serviceAdminList.appendChild(li);
-  });
-
-  serviceAdminList.querySelectorAll("[data-del-srv]").forEach((btn) => {
-    btn.addEventListener("click", async () => {
-      await deleteDoc(doc(db, "servicesHospitaliers", btn.dataset.delSrv));
-    });
-  });
-}
-
-onSnapshot(
-  servicesAdminRef,
-  (snapshot) => {
-    servicesAdminCache = snapshot.docs.map((d) => ({ id: d.id, ...d.data() }));
-    renderServicesAdmin();
-  },
-  (err) => {
-    logSnapshotError("servicesHospitaliers", err);
-  }
-);
-
-serviceAdminForm.addEventListener("submit", async (e) => {
-  e.preventDefault();
-  if (!hasMinRole("ING_BIOMED")) return;
-  await addDoc(servicesAdminRef, {
-    nom: document.getElementById("admin-service-nom").value.trim(),
-    responsable: document.getElementById("admin-service-responsable").value.trim()
-  });
-  serviceAdminForm.reset();
-});
 
 // Initialisation
 applySessionUI();

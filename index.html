@@ -136,7 +136,7 @@
   </header>
 
   <main id="app-main" class="container" style="display: none;">
-    <!-- PORTAIL SOIGNANT / MÉDECIN / PERSONNEL HOSPITALIER -->
+    <!-- PORTAIL SOIGNANT / MÉDECIN / PERSONNEL HOSPITALIER (SEUL HABILITÉ À FAIRE UNE DEMANDE) -->
     <div id="portal-soignant" style="display: none;">
       <section class="card">
         <h2>Portail Personnel Hospitalier — Nouvelle demande d'intervention</h2>
@@ -180,7 +180,7 @@
       <div id="tab-parc" class="tab-panel active">
         <div class="subnav" role="tablist" aria-label="Sous-sections Parc">
           <button type="button" class="subtab-btn active" data-subtab-group="parc" data-subtab="parc-liste">Tableau de bord &amp; Parc</button>
-          <button type="button" class="subtab-btn" data-subtab-group="parc" data-subtab="parc-ajout">+ Ajouter un équipement</button>
+          <button type="button" class="subtab-btn" data-subtab-group="parc" data-subtab="parc-ajout" data-role-exact="ING_BIOMED">+ Ajouter un équipement</button>
           <button type="button" class="subtab-btn" data-subtab-group="parc" data-subtab="parc-preventif">Planification préventive</button>
         </div>
 
@@ -261,8 +261,8 @@
           </section>
         </div>
 
-        <!-- SOUS-ONGLET 1.2 : AJOUTER UN ÉQUIPEMENT -->
-        <div id="subpanel-parc-ajout" class="subpanel" data-subpanel-group="parc">
+        <!-- SOUS-ONGLET 1.2 : AJOUTER UN ÉQUIPEMENT (INGÉNIEUR BIOMÉDICAL UNIQUEMENT) -->
+        <div id="subpanel-parc-ajout" class="subpanel" data-subpanel-group="parc" data-role-exact="ING_BIOMED">
           <section class="card">
             <h2>Ajouter un équipement</h2>
             <form id="equipement-form">
@@ -288,7 +288,7 @@
 
               <div class="field">
                 <label for="date-mise-service">Date de mise en service</label>
-                <input id="date-mise-service" type="date" />
+                <input id="date-mise-service" type="date" required />
               </div>
 
               <div class="field">
@@ -316,52 +316,26 @@
           </section>
         </div>
 
-        <!-- SOUS-ONGLET 1.3 : PLANIFICATION PRÉVENTIVE -->
+        <!-- SOUS-ONGLET 1.3 : PLANIFICATION PRÉVENTIVE TRIMESTRIELLE AUTOMATIQUE -->
         <div id="subpanel-parc-preventif" class="subpanel" data-subpanel-group="parc">
           <section class="card">
-            <h2>Planification préventive</h2>
-            <form id="preventif-form">
-              <div class="field">
-                <label for="prev-equipement">Équipement concerné</label>
-                <select id="prev-equipement" required></select>
-              </div>
-
-              <div class="field">
-                <label for="prev-titre">Titre du plan préventif</label>
-                <input id="prev-titre" type="text" placeholder="Ex. Contrôle sécurité électrique & calibration" required />
-              </div>
-
-              <div class="field">
-                <label for="prev-periodicite">Périodicité</label>
-                <select id="prev-periodicite">
-                  <option value="MENSUELLE">Mensuelle</option>
-                  <option value="TRIMESTRIELLE" selected>Trimestrielle</option>
-                  <option value="SEMESTRIELLE">Semestrielle</option>
-                </select>
-              </div>
-
-              <div class="field">
-                <label for="prev-echeance">Prochaine échéance</label>
-                <input id="prev-echeance" type="date" required />
-              </div>
-
-              <button type="submit">Créer le plan préventif</button>
-            </form>
-
-            <ul id="preventif-list" class="list" style="margin-top: 16px;"></ul>
+            <h2>Planification préventive trimestrielle automatique</h2>
+            <p class="item-meta" style="margin-bottom: 12px;">
+              Calculée automatiquement tous les <strong>3 mois (1 trimestre)</strong> à partir de la date de mise en service de chaque équipement.
+            </p>
+            <ul id="preventif-list" class="list"></ul>
           </section>
         </div>
       </div>
 
-      <!-- ONGLET 2 : DEMANDES D'INTERVENTION & ORDRES DE TRAVAIL -->
+      <!-- ONGLET 2 : DEMANDES REÇUES & ORDRES DE TRAVAIL -->
       <div id="tab-ot" class="tab-panel">
         <div class="subnav" role="tablist" aria-label="Sous-sections Interventions">
           <button type="button" class="subtab-btn active" data-subtab-group="ot" data-subtab="ot-demandes">Demandes reçues</button>
           <button type="button" class="subtab-btn" data-subtab-group="ot" data-subtab="ot-liste">Ordres de travail</button>
-          <button type="button" class="subtab-btn" data-subtab-group="ot" data-subtab="ot-nouvelle">+ Signaler une panne</button>
         </div>
 
-        <!-- SOUS-ONGLET 2.1 : DEMANDES D'INTERVENTION -->
+        <!-- SOUS-ONGLET 2.1 : DEMANDES D'INTERVENTION REÇUES -->
         <div id="subpanel-ot-demandes" class="subpanel active" data-subpanel-group="ot">
           <section class="card">
             <h2>Demandes d'intervention (<span id="demande-count">0</span>)</h2>
@@ -374,40 +348,6 @@
           <section class="card">
             <h2>Ordres de travail (<span id="ot-count">0</span>)</h2>
             <ul id="ot-list" class="list"></ul>
-          </section>
-        </div>
-
-        <!-- SOUS-ONGLET 2.3 : NOUVELLE DEMANDE -->
-        <div id="subpanel-ot-nouvelle" class="subpanel" data-subpanel-group="ot">
-          <section class="card">
-            <h2>Nouvelle demande d'intervention (panne / anomalie)</h2>
-            <form id="demande-form">
-              <div class="field">
-                <label for="demande-equipement">Équipement en panne ou anomalie</label>
-                <select id="demande-equipement" required></select>
-              </div>
-
-              <div class="field">
-                <label for="demande-demandeur">Demandeur (service / nom)</label>
-                <input id="demande-demandeur" type="text" placeholder="Ex. Major Réanimation" required />
-              </div>
-
-              <div class="field">
-                <label for="demande-priorite">Priorité</label>
-                <select id="demande-priorite">
-                  <option value="URGENTE">Urgente</option>
-                  <option value="NORMALE" selected>Normale</option>
-                  <option value="BASSE">Basse</option>
-                </select>
-              </div>
-
-              <div class="field">
-                <label for="demande-desc">Description du problème</label>
-                <input id="demande-desc" type="text" placeholder="Ex. Alarme SpO2 intermittente ou écran noir" required />
-              </div>
-
-              <button type="submit">Envoyer la demande</button>
-            </form>
           </section>
         </div>
       </div>
@@ -523,57 +463,13 @@
 
       <!-- ONGLET 4 : ADMINISTRATION (INGÉNIEUR BIOMÉDICAL) -->
       <div id="tab-admin" class="tab-panel" data-role-min="ING_BIOMED">
-        <div class="subnav" role="tablist" aria-label="Sous-sections Administration">
-          <button type="button" class="subtab-btn active" data-subtab-group="admin" data-subtab="admin-tech">Techniciens biomédicaux</button>
-          <button type="button" class="subtab-btn" data-subtab-group="admin" data-subtab="admin-services">Services hospitaliers</button>
-        </div>
-
-        <!-- SOUS-ONGLET 4.1 : TECHNICIENS -->
-        <div id="subpanel-admin-tech" class="subpanel active" data-subpanel-group="admin">
-          <section class="card">
-            <h2>Techniciens biomédicaux (<span id="tech-count">0</span>)</h2>
-            <p class="item-meta" style="margin-bottom: 12px;">
-              Liste synchronisée avec les comptes techniciens inscrits et les ajouts manuels.
-            </p>
-            <form id="technicien-form">
-              <div class="field">
-                <label for="tech-nom">Nom complet du technicien</label>
-                <input id="tech-nom" type="text" placeholder="Ex. Yassir Benali" required />
-              </div>
-
-              <div class="field">
-                <label for="tech-specialite">Spécialité / Domaine</label>
-                <input id="tech-specialite" type="text" placeholder="Ex. Réanimation, Imagerie, Bloc opératoire" required />
-              </div>
-
-              <button type="submit">Ajouter le technicien</button>
-            </form>
-
-            <ul id="technicien-list" class="list" style="margin-top: 16px;"></ul>
-          </section>
-        </div>
-
-        <!-- SOUS-ONGLET 4.2 : SERVICES HOSPITALIERS -->
-        <div id="subpanel-admin-services" class="subpanel" data-subpanel-group="admin">
-          <section class="card">
-            <h2>Services hospitaliers (<span id="service-admin-count">0</span>)</h2>
-            <form id="service-admin-form">
-              <div class="field">
-                <label for="admin-service-nom">Nom du service hospitalier</label>
-                <input id="admin-service-nom" type="text" placeholder="Ex. Urgences / Pédiatrie / Néonatologie" required />
-              </div>
-
-              <div class="field">
-                <label for="admin-service-responsable">Responsable / Cadre de service</label>
-                <input id="admin-service-responsable" type="text" placeholder="Ex. Major Service Réanimation" />
-              </div>
-
-              <button type="submit">Ajouter le service</button>
-            </form>
-
-            <ul id="service-admin-list" class="list" style="margin-top: 16px;"></ul>
-          </section>
-        </div>
+        <section class="card">
+          <h2>Techniciens biomédicaux inscrits (<span id="tech-count">0</span>)</h2>
+          <p class="item-meta" style="margin-bottom: 12px;">
+            Liste des techniciens inscrits sur la plateforme. Vous pouvez retirer un technicien si nécessaire.
+          </p>
+          <ul id="technicien-list" class="list"></ul>
+        </section>
       </div>
     </div>
   </main>
