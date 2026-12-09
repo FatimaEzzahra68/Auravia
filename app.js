@@ -299,6 +299,9 @@ function applySessionUI() {
   }
 
   renderEquipements(equipementsCache);
+  renderPreventifs();
+  renderDemandes();
+  renderOts();
   renderFinanceSection();
   renderTechniciens();
   renderServicesAdmin();
@@ -1165,65 +1168,68 @@ eqForm.addEventListener("submit", async (e) => {
 });
 
 // 2. Plans préventifs
+function renderPreventifs() {
+  if (!hasMinRole("TECHNICIEN") || !prevList) return;
+  prevList.innerHTML = "";
+
+  plansCache.forEach((plan) => {
+    const li = document.createElement("li");
+    li.className = "item";
+    li.innerHTML = `
+      <div>
+        <strong>${escapeHtml(plan.titre)}</strong> — ${escapeHtml(plan.equipementLabel || "")}
+        <div class="item-meta">Périodicité : ${escapeHtml(plan.periodicite)} | Échéance : ${escapeHtml(plan.prochaineEcheance)}</div>
+        <div class="actions-row">
+          <button type="button" class="btn-secondary" data-gen-ot="${escapeHtml(plan.id)}">Générer OT préventif</button>
+        </div>
+      </div>
+      <span class="badge">PRÉVENTIF</span>
+    `;
+    prevList.appendChild(li);
+  });
+
+  prevList.querySelectorAll("[data-gen-ot]").forEach((btn) => {
+    btn.addEventListener("click", async () => {
+      const plan = plansCache.find((p) => p.id === btn.dataset.genOt);
+      if (!plan) return;
+
+      const defaultTech =
+        currentUserProfile?.role === "TECHNICIEN"
+          ? currentUserProfile.nom
+          : techniciensCache[0]?.nom || "Technicien biomédical";
+      const technicien =
+        prompt("Technicien biomédical assigné à cet OT préventif :", defaultTech) ||
+        "Non assigné";
+      const baseId = Date.now();
+
+      await addDoc(otRef, {
+        numeroOT: "OT-PREV-" + baseId.toString().slice(-4),
+        type: "PREVENTIF",
+        statut: "EN_COURS",
+        equipementId: plan.equipementId,
+        equipementLabel: plan.equipementLabel,
+        titre: plan.titre,
+        technicien: technicien.trim(),
+        compteRendu: "",
+        pieces: [],
+        coutMainOeuvre: 0,
+        taches: [
+          { id: `tache-${baseId}-1`, libelle: "Inspection visuelle, câbles et accessoires", realisee: false },
+          { id: `tache-${baseId}-2`, libelle: "Contrôle de sécurité électrique (IEC 62353)", realisee: false },
+          { id: `tache-${baseId}-3`, libelle: "Test fonctionnel et vérification calibration", realisee: false }
+        ],
+        dateCreation: new Date().toISOString()
+      });
+      alert("Ordre de travail préventif créé avec sa checklist standard !");
+    });
+  });
+}
+
 onSnapshot(
   preventifsRef,
   (snapshot) => {
     plansCache = snapshot.docs.map((d) => ({ id: d.id, ...d.data() }));
-    if (!hasMinRole("TECHNICIEN")) return;
-    prevList.innerHTML = "";
-
-    plansCache.forEach((plan) => {
-      const li = document.createElement("li");
-      li.className = "item";
-      li.innerHTML = `
-        <div>
-          <strong>${escapeHtml(plan.titre)}</strong> — ${escapeHtml(plan.equipementLabel || "")}
-          <div class="item-meta">Périodicité : ${escapeHtml(plan.periodicite)} | Échéance : ${escapeHtml(plan.prochaineEcheance)}</div>
-          <div class="actions-row">
-            <button type="button" class="btn-secondary" data-gen-ot="${escapeHtml(plan.id)}">Générer OT préventif</button>
-          </div>
-        </div>
-        <span class="badge">PRÉVENTIF</span>
-      `;
-      prevList.appendChild(li);
-    });
-
-    prevList.querySelectorAll("[data-gen-ot]").forEach((btn) => {
-      btn.addEventListener("click", async () => {
-        const plan = plansCache.find((p) => p.id === btn.dataset.genOt);
-        if (!plan) return;
-
-        const defaultTech =
-          currentUserProfile?.role === "TECHNICIEN"
-            ? currentUserProfile.nom
-            : techniciensCache[0]?.nom || "Technicien biomédical";
-        const technicien =
-          prompt("Technicien biomédical assigné à cet OT préventif :", defaultTech) ||
-          "Non assigné";
-        const baseId = Date.now();
-
-        await addDoc(otRef, {
-          numeroOT: "OT-PREV-" + baseId.toString().slice(-4),
-          type: "PREVENTIF",
-          statut: "EN_COURS",
-          equipementId: plan.equipementId,
-          equipementLabel: plan.equipementLabel,
-          titre: plan.titre,
-          technicien: technicien.trim(),
-          compteRendu: "",
-          pieces: [],
-          coutMainOeuvre: 0,
-          taches: [
-            { id: `tache-${baseId}-1`, libelle: "Inspection visuelle, câbles et accessoires", realisee: false },
-            { id: `tache-${baseId}-2`, libelle: "Contrôle de sécurité électrique (IEC 62353)", realisee: false },
-            { id: `tache-${baseId}-3`, libelle: "Test fonctionnel et vérification calibration", realisee: false }
-          ],
-          dateCreation: new Date().toISOString()
-        });
-        alert("Ordre de travail préventif créé avec sa checklist standard !");
-      });
-    });
-
+    renderPreventifs();
     renderFicheEquipement();
   },
   (err) => {
@@ -1250,74 +1256,82 @@ prevForm.addEventListener("submit", async (e) => {
 });
 
 // 3. Demandes d'intervention
+function renderDemandes() {
+  if (!hasMinRole("TECHNICIEN") || !demandeList || !demandeCount) return;
+  demandeList.innerHTML = "";
+  demandeCount.textContent = demandesCache.length;
+
+  if (demandesCache.length === 0) {
+    demandeList.innerHTML = `<li class="item"><div class="item-meta">Aucune demande d'intervention pour le moment.</div></li>`;
+    return;
+  }
+
+  demandesCache.forEach((dem) => {
+    const li = document.createElement("li");
+    li.className = "item";
+    li.innerHTML = `
+      <div>
+        <strong>${escapeHtml(dem.equipementLabel || "Équipement")}</strong> — ${escapeHtml(dem.descriptionPanne)}
+        <div class="item-meta">Demandeur : ${escapeHtml(dem.demandeur)} | Statut : ${escapeHtml(dem.statut)}</div>
+        ${
+          dem.statut === "NOUVELLE"
+            ? `<div class="actions-row"><button type="button" class="btn-secondary" data-create-ot="${escapeHtml(dem.id)}">Créer un OT curatif</button></div>`
+            : ""
+        }
+      </div>
+      <span class="badge alerte">${escapeHtml(dem.priorite)}</span>
+    `;
+    demandeList.appendChild(li);
+  });
+
+  demandeList.querySelectorAll("[data-create-ot]").forEach((btn) => {
+    btn.addEventListener("click", async () => {
+      const dem = demandesCache.find((d) => d.id === btn.dataset.createOt);
+      if (!dem) return;
+
+      const defaultTech =
+        currentUserProfile?.role === "TECHNICIEN"
+          ? currentUserProfile.nom
+          : techniciensCache[0]?.nom || "Technicien biomédical";
+      const technicien =
+        prompt("Technicien biomédical assigné à cette intervention :", defaultTech) ||
+        "Non assigné";
+
+      await addDoc(otRef, {
+        numeroOT: "OT-CUR-" + Date.now().toString().slice(-4),
+        type: "CURATIF",
+        statut: "EN_COURS",
+        equipementId: dem.equipementId,
+        equipementLabel: dem.equipementLabel,
+        titre: dem.descriptionPanne,
+        technicien: technicien.trim(),
+        compteRendu: "",
+        pieces: [],
+        coutMainOeuvre: 0,
+        taches: [],
+        dateCreation: new Date().toISOString()
+      });
+
+      await updateDoc(doc(db, "demandesIntervention", dem.id), {
+        statut: "PRIS_EN_CHARGE"
+      });
+
+      if (dem.equipementId) {
+        await updateDoc(doc(db, "equipements", dem.equipementId), {
+          statut: "EN_PANNE"
+        });
+      }
+
+      activateSubtab("ot", "ot-liste");
+    });
+  });
+}
+
 onSnapshot(
   demandesRef,
   (snapshot) => {
     demandesCache = snapshot.docs.map((d) => ({ id: d.id, ...d.data() }));
-    if (!hasMinRole("TECHNICIEN")) return;
-    demandeList.innerHTML = "";
-    demandeCount.textContent = demandesCache.length;
-
-    demandesCache.forEach((dem) => {
-      const li = document.createElement("li");
-      li.className = "item";
-      li.innerHTML = `
-        <div>
-          <strong>${escapeHtml(dem.equipementLabel || "Équipement")}</strong> — ${escapeHtml(dem.descriptionPanne)}
-          <div class="item-meta">Demandeur : ${escapeHtml(dem.demandeur)} | Statut : ${escapeHtml(dem.statut)}</div>
-          ${
-            dem.statut === "NOUVELLE"
-              ? `<div class="actions-row"><button type="button" class="btn-secondary" data-create-ot="${escapeHtml(dem.id)}">Créer un OT curatif</button></div>`
-              : ""
-          }
-        </div>
-        <span class="badge alerte">${escapeHtml(dem.priorite)}</span>
-      `;
-      demandeList.appendChild(li);
-    });
-
-    demandeList.querySelectorAll("[data-create-ot]").forEach((btn) => {
-      btn.addEventListener("click", async () => {
-        const dem = demandesCache.find((d) => d.id === btn.dataset.createOt);
-        if (!dem) return;
-
-        const defaultTech =
-          currentUserProfile?.role === "TECHNICIEN"
-            ? currentUserProfile.nom
-            : techniciensCache[0]?.nom || "Technicien biomédical";
-        const technicien =
-          prompt("Technicien biomédical assigné à cette intervention :", defaultTech) ||
-          "Non assigné";
-
-        await addDoc(otRef, {
-          numeroOT: "OT-CUR-" + Date.now().toString().slice(-4),
-          type: "CURATIF",
-          statut: "EN_COURS",
-          equipementId: dem.equipementId,
-          equipementLabel: dem.equipementLabel,
-          titre: dem.descriptionPanne,
-          technicien: technicien.trim(),
-          compteRendu: "",
-          pieces: [],
-          coutMainOeuvre: 0,
-          taches: [],
-          dateCreation: new Date().toISOString()
-        });
-
-        await updateDoc(doc(db, "demandesIntervention", dem.id), {
-          statut: "PRIS_EN_CHARGE"
-        });
-
-        if (dem.equipementId) {
-          await updateDoc(doc(db, "equipements", dem.equipementId), {
-            statut: "EN_PANNE"
-          });
-        }
-
-        activateSubtab("ot", "ot-liste");
-      });
-    });
-
+    renderDemandes();
     renderFicheEquipement();
   },
   (err) => {
@@ -1348,196 +1362,199 @@ demandeForm.addEventListener("submit", async (e) => {
 });
 
 // 4. Ordres de travail
+function renderOts() {
+  if (!hasMinRole("TECHNICIEN") || !otList || !otCount) return;
+  otList.innerHTML = "";
+  otCount.textContent = otsCache.length;
+
+  otsCache.forEach((ot) => {
+    const estCloture = ot.statut === "CLOTURE";
+    const taches = Array.isArray(ot.taches) ? ot.taches : [];
+    const nbRealisees = taches.filter((t) => t.realisee).length;
+    const { coutTotal } = computeOtCosts(ot);
+
+    const tachesHtml = taches
+      .map(
+        (t) => `
+        <div class="task-row">
+          <label class="task-label">
+            <input type="checkbox" data-toggle-task="${escapeHtml(ot.id)}::${escapeHtml(t.id)}" ${t.realisee ? "checked" : ""} ${estCloture ? "disabled" : ""} />
+            <span class="${t.realisee ? "task-done" : ""}">${escapeHtml(t.libelle)}</span>
+          </label>
+          ${
+            !estCloture
+              ? `<button type="button" class="btn-small btn-danger-soft" data-del-task="${escapeHtml(ot.id)}::${escapeHtml(t.id)}">Suppr.</button>`
+              : ""
+          }
+        </div>
+      `
+      )
+      .join("");
+
+    const li = document.createElement("li");
+    li.className = "item";
+    li.style.flexDirection = "column";
+    li.style.alignItems = "stretch";
+    li.innerHTML = `
+      <div style="display:flex; justify-content:space-between; align-items:flex-start; gap:10px;">
+        <div>
+          <strong>${escapeHtml(ot.numeroOT)}</strong> (${escapeHtml(ot.type)}) — ${escapeHtml(ot.equipementLabel || "")}
+          <div class="item-meta">Objet : ${escapeHtml(ot.titre)} | Technicien : ${escapeHtml(ot.technicien || "Non assigné")} | Checklist : ${nbRealisees}/${taches.length} | Coût : <strong>${escapeHtml(formatMoney(coutTotal))}</strong></div>
+          ${ot.compteRendu ? `<div class="item-meta">Compte rendu : ${escapeHtml(ot.compteRendu)}</div>` : ""}
+        </div>
+        <span class="badge ${estCloture ? "ok" : ""}">${escapeHtml(ot.statut)}</span>
+      </div>
+
+      <div class="task-box">
+        <div class="item-meta"><strong>Tâches de maintenance :</strong></div>
+        ${tachesHtml || `<div class="item-meta">Aucune tâche ajoutée pour l'instant.</div>`}
+        ${
+          !estCloture
+            ? `
+          <form class="task-add-form" data-add-task-form="${escapeHtml(ot.id)}">
+            <input type="text" placeholder="Ex. Tester sécurité électrique / capteurs..." required />
+            <button type="submit" class="btn-secondary btn-small">+ Tâche</button>
+          </form>
+        `
+            : ""
+        }
+      </div>
+
+      <div class="actions-row">
+        <button type="button" class="btn-secondary btn-small" data-open-report="${escapeHtml(ot.id)}">Rapport / Export</button>
+        ${
+          hasMinRole("ING_BIOMED")
+            ? `<button type="button" class="btn-secondary btn-small" data-goto-finance="${escapeHtml(ot.id)}">Gérer les coûts</button>`
+            : ""
+        }
+        ${
+          !estCloture
+            ? `<button type="button" class="btn-secondary btn-small" data-cloturer="${escapeHtml(ot.id)}">Clôturer l'OT</button>`
+            : ""
+        }
+      </div>
+    `;
+    otList.appendChild(li);
+  });
+
+  otList.querySelectorAll("[data-open-report]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      openReportModal(btn.dataset.openReport);
+    });
+  });
+
+  otList.querySelectorAll("[data-goto-finance]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      if (!hasMinRole("ING_BIOMED")) return;
+      const otId = btn.dataset.gotoFinance;
+      const finTab = document.querySelector('.tab-btn[data-tab="finance"]');
+      if (finTab) finTab.click();
+      activateSubtab("finance", "fin-saisie");
+      if (finOtSelect) finOtSelect.value = otId;
+      if (finMoOtSelect) finMoOtSelect.value = otId;
+    });
+  });
+
+  otList.querySelectorAll("[data-add-task-form]").forEach((tForm) => {
+    tForm.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const otId = tForm.dataset.addTaskForm;
+      const input = tForm.querySelector("input");
+      const libelle = input.value.trim();
+      if (!libelle) return;
+
+      const ot = otsCache.find((o) => o.id === otId);
+      if (!ot) return;
+
+      const nouvellesTaches = [
+        ...(Array.isArray(ot.taches) ? ot.taches : []),
+        {
+          id: "tache-" + Date.now() + "-" + Math.random().toString(36).slice(2, 6),
+          libelle,
+          realisee: false
+        }
+      ];
+
+      await updateDoc(doc(db, "ordresTravail", otId), { taches: nouvellesTaches });
+      input.value = "";
+    });
+  });
+
+  otList.querySelectorAll("[data-toggle-task]").forEach((chk) => {
+    chk.addEventListener("change", async () => {
+      const [otId, tacheId] = chk.dataset.toggleTask.split("::");
+      const ot = otsCache.find((o) => o.id === otId);
+      if (!ot || !Array.isArray(ot.taches)) return;
+
+      const majTaches = ot.taches.map((t) =>
+        t.id === tacheId ? { ...t, realisee: chk.checked } : t
+      );
+
+      await updateDoc(doc(db, "ordresTravail", otId), { taches: majTaches });
+    });
+  });
+
+  otList.querySelectorAll("[data-del-task]").forEach((btn) => {
+    btn.addEventListener("click", async () => {
+      const [otId, tacheId] = btn.dataset.delTask.split("::");
+      const ot = otsCache.find((o) => o.id === otId);
+      if (!ot || !Array.isArray(ot.taches)) return;
+
+      const majTaches = ot.taches.filter((t) => t.id !== tacheId);
+      await updateDoc(doc(db, "ordresTravail", otId), { taches: majTaches });
+    });
+  });
+
+  otList.querySelectorAll("[data-cloturer]").forEach((btn) => {
+    btn.addEventListener("click", async () => {
+      const ot = otsCache.find((o) => o.id === btn.dataset.cloturer);
+      if (!ot) return;
+
+      const taches = Array.isArray(ot.taches) ? ot.taches : [];
+      const nonFinies = taches.filter((t) => !t.realisee).length;
+      if (nonFinies > 0) {
+        const confirmer = confirm(
+          `Il reste ${nonFinies} tâche(s) non cochée(s). Voulez-vous quand même clôturer cet OT ?`
+        );
+        if (!confirmer) return;
+      }
+
+      const compteRendu =
+        prompt("Compte rendu de maintenance (ex. Capteur remplacé et test fonctionnel OK) :") ||
+        "Intervention réalisée";
+
+      await updateDoc(doc(db, "ordresTravail", ot.id), {
+        statut: "CLOTURE",
+        compteRendu,
+        dateCloture: new Date().toISOString()
+      });
+
+      if (ot.equipementId) {
+        const autresCuratifsOuverts = otsCache.filter(
+          (autre) =>
+            autre.id !== ot.id &&
+            autre.equipementId === ot.equipementId &&
+            autre.type === "CURATIF" &&
+            autre.statut !== "CLOTURE"
+        );
+
+        if (autresCuratifsOuverts.length === 0) {
+          await updateDoc(doc(db, "equipements", ot.equipementId), {
+            statut: "OPERATIONNEL"
+          });
+        }
+      }
+    });
+  });
+}
+
 onSnapshot(
   otRef,
   (snapshot) => {
     otsCache = snapshot.docs.map((d) => ({ id: d.id, ...d.data() }));
     updateDashboardKpis();
     renderFinanceSection();
-    if (!hasMinRole("TECHNICIEN")) return;
-    otList.innerHTML = "";
-    otCount.textContent = otsCache.length;
-
-    otsCache.forEach((ot) => {
-      const estCloture = ot.statut === "CLOTURE";
-      const taches = Array.isArray(ot.taches) ? ot.taches : [];
-      const nbRealisees = taches.filter((t) => t.realisee).length;
-      const { coutTotal } = computeOtCosts(ot);
-
-      const tachesHtml = taches
-        .map(
-          (t) => `
-          <div class="task-row">
-            <label class="task-label">
-              <input type="checkbox" data-toggle-task="${escapeHtml(ot.id)}::${escapeHtml(t.id)}" ${t.realisee ? "checked" : ""} ${estCloture ? "disabled" : ""} />
-              <span class="${t.realisee ? "task-done" : ""}">${escapeHtml(t.libelle)}</span>
-            </label>
-            ${
-              !estCloture
-                ? `<button type="button" class="btn-small btn-danger-soft" data-del-task="${escapeHtml(ot.id)}::${escapeHtml(t.id)}">Suppr.</button>`
-                : ""
-            }
-          </div>
-        `
-        )
-        .join("");
-
-      const li = document.createElement("li");
-      li.className = "item";
-      li.style.flexDirection = "column";
-      li.style.alignItems = "stretch";
-      li.innerHTML = `
-        <div style="display:flex; justify-content:space-between; align-items:flex-start; gap:10px;">
-          <div>
-            <strong>${escapeHtml(ot.numeroOT)}</strong> (${escapeHtml(ot.type)}) — ${escapeHtml(ot.equipementLabel || "")}
-            <div class="item-meta">Objet : ${escapeHtml(ot.titre)} | Technicien : ${escapeHtml(ot.technicien || "Non assigné")} | Checklist : ${nbRealisees}/${taches.length} | Coût : <strong>${escapeHtml(formatMoney(coutTotal))}</strong></div>
-            ${ot.compteRendu ? `<div class="item-meta">Compte rendu : ${escapeHtml(ot.compteRendu)}</div>` : ""}
-          </div>
-          <span class="badge ${estCloture ? "ok" : ""}">${escapeHtml(ot.statut)}</span>
-        </div>
-
-        <div class="task-box">
-          <div class="item-meta"><strong>Tâches de maintenance :</strong></div>
-          ${tachesHtml || `<div class="item-meta">Aucune tâche ajoutée pour l'instant.</div>`}
-          ${
-            !estCloture
-              ? `
-            <form class="task-add-form" data-add-task-form="${escapeHtml(ot.id)}">
-              <input type="text" placeholder="Ex. Tester sécurité électrique / capteurs..." required />
-              <button type="submit" class="btn-secondary btn-small">+ Tâche</button>
-            </form>
-          `
-              : ""
-          }
-        </div>
-
-        <div class="actions-row">
-          <button type="button" class="btn-secondary btn-small" data-open-report="${escapeHtml(ot.id)}">Rapport / Export</button>
-          ${
-            hasMinRole("ING_BIOMED")
-              ? `<button type="button" class="btn-secondary btn-small" data-goto-finance="${escapeHtml(ot.id)}">Gérer les coûts</button>`
-              : ""
-          }
-          ${
-            !estCloture
-              ? `<button type="button" class="btn-secondary btn-small" data-cloturer="${escapeHtml(ot.id)}">Clôturer l'OT</button>`
-              : ""
-          }
-        </div>
-      `;
-      otList.appendChild(li);
-    });
-
-    otList.querySelectorAll("[data-open-report]").forEach((btn) => {
-      btn.addEventListener("click", () => {
-        openReportModal(btn.dataset.openReport);
-      });
-    });
-
-    otList.querySelectorAll("[data-goto-finance]").forEach((btn) => {
-      btn.addEventListener("click", () => {
-        if (!hasMinRole("ING_BIOMED")) return;
-        const otId = btn.dataset.gotoFinance;
-        const finTab = document.querySelector('.tab-btn[data-tab="finance"]');
-        if (finTab) finTab.click();
-        activateSubtab("finance", "fin-saisie");
-        if (finOtSelect) finOtSelect.value = otId;
-        if (finMoOtSelect) finMoOtSelect.value = otId;
-      });
-    });
-
-    otList.querySelectorAll("[data-add-task-form]").forEach((tForm) => {
-      tForm.addEventListener("submit", async (e) => {
-        e.preventDefault();
-        const otId = tForm.dataset.addTaskForm;
-        const input = tForm.querySelector("input");
-        const libelle = input.value.trim();
-        if (!libelle) return;
-
-        const ot = otsCache.find((o) => o.id === otId);
-        if (!ot) return;
-
-        const nouvellesTaches = [
-          ...(Array.isArray(ot.taches) ? ot.taches : []),
-          {
-            id: "tache-" + Date.now() + "-" + Math.random().toString(36).slice(2, 6),
-            libelle,
-            realisee: false
-          }
-        ];
-
-        await updateDoc(doc(db, "ordresTravail", otId), { taches: nouvellesTaches });
-        input.value = "";
-      });
-    });
-
-    otList.querySelectorAll("[data-toggle-task]").forEach((chk) => {
-      chk.addEventListener("change", async () => {
-        const [otId, tacheId] = chk.dataset.toggleTask.split("::");
-        const ot = otsCache.find((o) => o.id === otId);
-        if (!ot || !Array.isArray(ot.taches)) return;
-
-        const majTaches = ot.taches.map((t) =>
-          t.id === tacheId ? { ...t, realisee: chk.checked } : t
-        );
-
-        await updateDoc(doc(db, "ordresTravail", otId), { taches: majTaches });
-      });
-    });
-
-    otList.querySelectorAll("[data-del-task]").forEach((btn) => {
-      btn.addEventListener("click", async () => {
-        const [otId, tacheId] = btn.dataset.delTask.split("::");
-        const ot = otsCache.find((o) => o.id === otId);
-        if (!ot || !Array.isArray(ot.taches)) return;
-
-        const majTaches = ot.taches.filter((t) => t.id !== tacheId);
-        await updateDoc(doc(db, "ordresTravail", otId), { taches: majTaches });
-      });
-    });
-
-    otList.querySelectorAll("[data-cloturer]").forEach((btn) => {
-      btn.addEventListener("click", async () => {
-        const ot = otsCache.find((o) => o.id === btn.dataset.cloturer);
-        if (!ot) return;
-
-        const taches = Array.isArray(ot.taches) ? ot.taches : [];
-        const nonFinies = taches.filter((t) => !t.realisee).length;
-        if (nonFinies > 0) {
-          const confirmer = confirm(
-            `Il reste ${nonFinies} tâche(s) non cochée(s). Voulez-vous quand même clôturer cet OT ?`
-          );
-          if (!confirmer) return;
-        }
-
-        const compteRendu =
-          prompt("Compte rendu de maintenance (ex. Capteur remplacé et test fonctionnel OK) :") ||
-          "Intervention réalisée";
-
-        await updateDoc(doc(db, "ordresTravail", ot.id), {
-          statut: "CLOTURE",
-          compteRendu,
-          dateCloture: new Date().toISOString()
-        });
-
-        if (ot.equipementId) {
-          const autresCuratifsOuverts = otsCache.filter(
-            (autre) =>
-              autre.id !== ot.id &&
-              autre.equipementId === ot.equipementId &&
-              autre.type === "CURATIF" &&
-              autre.statut !== "CLOTURE"
-          );
-
-          if (autresCuratifsOuverts.length === 0) {
-            await updateDoc(doc(db, "equipements", ot.equipementId), {
-              statut: "OPERATIONNEL"
-            });
-          }
-        }
-      });
-    });
-
+    renderOts();
     renderFicheEquipement();
   },
   (err) => {
