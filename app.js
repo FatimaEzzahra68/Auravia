@@ -923,10 +923,10 @@ function renderEquipements(items) {
 }
 
 // =========================================================
-// SECTION COÛTS & SUIVI ÉCONOMIQUE
+// SECTION COÛTS & SUIVI ÉCONOMIQUE (ING_BIOMED UNIQUEMENT)
 // =========================================================
 function renderFinanceSection() {
-  if (!hasMinRole("TECHNICIEN")) return;
+  if (!hasMinRole("ING_BIOMED")) return;
 
   let totalGlobal = 0;
   let totalCuratif = 0;
@@ -1065,7 +1065,7 @@ function renderFinanceSection() {
 if (finPieceForm) {
   finPieceForm.addEventListener("submit", async (e) => {
     e.preventDefault();
-    if (!hasMinRole("TECHNICIEN")) return;
+    if (!hasMinRole("ING_BIOMED")) return;
     const otId = finOtSelect.value;
     const ot = otsCache.find((o) => o.id === otId);
     if (!ot) return;
@@ -1095,7 +1095,7 @@ if (finPieceForm) {
 if (finMoForm) {
   finMoForm.addEventListener("submit", async (e) => {
     e.preventDefault();
-    if (!hasMinRole("TECHNICIEN")) return;
+    if (!hasMinRole("ING_BIOMED")) return;
     const otId = finMoOtSelect.value;
     if (!otId) return;
 
@@ -1413,7 +1413,11 @@ onSnapshot(
 
         <div class="actions-row">
           <button type="button" class="btn-secondary btn-small" data-open-report="${escapeHtml(ot.id)}">Rapport / Export</button>
-          <button type="button" class="btn-secondary btn-small" data-goto-finance="${escapeHtml(ot.id)}">Gérer les coûts</button>
+          ${
+            hasMinRole("ING_BIOMED")
+              ? `<button type="button" class="btn-secondary btn-small" data-goto-finance="${escapeHtml(ot.id)}">Gérer les coûts</button>`
+              : ""
+          }
           ${
             !estCloture
               ? `<button type="button" class="btn-secondary btn-small" data-cloturer="${escapeHtml(ot.id)}">Clôturer l'OT</button>`
@@ -1432,6 +1436,7 @@ onSnapshot(
 
     otList.querySelectorAll("[data-goto-finance]").forEach((btn) => {
       btn.addEventListener("click", () => {
+        if (!hasMinRole("ING_BIOMED")) return;
         const otId = btn.dataset.gotoFinance;
         const finTab = document.querySelector('.tab-btn[data-tab="finance"]');
         if (finTab) finTab.click();
