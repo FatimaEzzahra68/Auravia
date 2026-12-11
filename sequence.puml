@@ -1,0 +1,38 @@
+@startuml
+skinparam shadowing false
+skinparam responseMessageBelowArrow true
+
+actor "Soignant" as S
+participant "Interface Auravia\n(app.js)" as UI
+database "Firebase Firestore\n(Temps réel)" as DB
+actor "Technicien Biomédical" as T
+actor "Ingénieur Biomédical" as I
+
+== 1. Déclaration de panne (Portail Soignant) ==
+S -> UI : Remplit formulaire panne (équipement, priorité, description)
+UI -> DB : addDoc("demandesIntervention", {statut: "NOUVELLE"})
+DB -->> UI : onSnapshot() synchronise toutes les sessions ouvertes
+
+== 2. Prise en charge & Création OT Curatif ==
+T -> UI : Consulte "Demandes reçues" et clique "Créer un OT curatif"
+UI -> DB : addDoc("ordresTravail", {type: "CURATIF", statut: "EN_COURS"})
+UI -> DB : updateDoc("demandesIntervention", {statut: "PRIS_EN_CHARGE"})
+UI -> DB : updateDoc("equipements", {statut: "EN_PANNE"})
+DB -->> UI : Mise à jour KPIs & badge équipement "EN PANNE"
+
+== 3. Exécution technique & Imputation économique ==
+T -> UI : Ajoute / coche tâches de la checklist
+UI -> DB : updateDoc("ordresTravail", {taches: [...]})
+
+opt Imputation financière (Ingénieur uniquement)
+  I -> UI : Ajoute pièces détachées et/ou coût main-d'œuvre
+  UI -> DB : updateDoc("ordresTravail", {pieces: [...], coutMainOeuvre})
+  DB -->> UI : Recalcul automatique des coûts & ratios
+end
+
+== 4. Clôture de l'intervention & Remise en service ==
+T -> UI : Clique "Clôturer l'OT" et saisit le compte rendu
+UI -> DB : updateDoc("ordresTravail", {statut: "CLOTURE", compteRendu, dateCloture})
+UI -> DB : updateDoc("equipements", {statut: "OPERATIONNEL"})
+DB -->> UI : Équipement opérationnel + rapport prêt à exporter (PDF / TXT)
+@enduml
