@@ -1,0 +1,53 @@
+@startuml
+left to right direction
+skinparam packageStyle rectangle
+skinparam shadowing false
+
+actor "Médecin / Soignant" as Soignant
+actor "Technicien Biomédical" as Tech
+actor "Ingénieur Biomédical" as Ing
+
+' L'ingénieur biomédical hérite des droits du technicien biomédical
+Ing -|> Tech
+
+rectangle "Système GMAO Biomédicale — AURAVIA" {
+  usecase "S'authentifier / Créer un compte" as UC_Auth
+
+  ' Portail Soignant (déclaration de panne uniquement)
+  usecase "Consulter la liste des équipements\net signaler une panne" as UC_Demande
+
+  ' Espace Technique (Technicien & Ingénieur)
+  usecase "Consulter le tableau de bord\net filtrer le parc d'équipements" as UC_Parc
+  usecase "Consulter la fiche détaillée\nd'un équipement" as UC_Fiche
+  usecase "Consulter la planification\npréventive trimestrielle auto" as UC_Prev
+  usecase "Traiter les demandes reçues\net créer un OT curatif" as UC_OT_Cur
+  usecase "Générer un OT préventif\n(checklist standard)" as UC_OT_Prev
+  usecase "Gérer la checklist, saisir le\ncompte rendu et clôturer un OT" as UC_Cloture
+  usecase "Générer et exporter le rapport\nd'intervention (PDF / TXT)" as UC_Rapport
+
+  ' Espace Ingénieur Biomédical uniquement
+  usecase "Ajouter ou modifier\nun équipement biomédical" as UC_Eq_Admin
+  usecase "Imputer les coûts d'un OT\n(Pièces & Main-d'œuvre)" as UC_Finance
+  usecase "Suivre les KPIs économiques\net ratios d'amortissement" as UC_KPI_Fin
+  usecase "Consulter et retirer des\ntechniciens inscrits" as UC_Admin_Tech
+}
+
+Soignant --> UC_Auth
+Tech --> UC_Auth
+Ing --> UC_Auth
+
+Soignant --> UC_Demande
+
+Tech --> UC_Parc
+Tech --> UC_Fiche
+Tech --> UC_Prev
+Tech --> UC_OT_Cur
+Tech --> UC_OT_Prev
+Tech --> UC_Cloture
+Tech --> UC_Rapport
+
+Ing --> UC_Eq_Admin
+Ing --> UC_Finance
+Ing --> UC_KPI_Fin
+Ing --> UC_Admin_Tech
+@enduml

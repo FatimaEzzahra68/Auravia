@@ -1,0 +1,136 @@
+@startuml
+skinparam classAttributeIconSize 0
+skinparam shadowing false
+
+enum RoleUtilisateur {
+  SOIGNANT
+  TECHNICIEN
+  ING_BIOMED
+}
+
+enum StatutEquipement {
+  OPERATIONNEL
+  EN_PANNE
+}
+
+enum Criticite {
+  ELEVEE
+  MOYENNE
+  FAIBLE
+}
+
+enum PrioriteDemande {
+  URGENTE
+  NORMALE
+  BASSE
+}
+
+enum StatutDemande {
+  NOUVELLE
+  PRIS_EN_CHARGE
+}
+
+enum TypeOT {
+  CURATIF
+  PREVENTIF
+}
+
+enum StatutOT {
+  EN_COURS
+  CLOTURE
+}
+
+class Utilisateur {
+  +uid : String
+  +nom : String
+  +email : String
+  +role : RoleUtilisateur
+  +service : String
+  +specialite : String
+  +dateCreation : String
+}
+
+class Technicien {
+  +uid : String
+  +nom : String
+  +specialite : String
+  +email : String
+}
+
+class Equipement {
+  +id : String
+  +codeInventaire : String
+  +designation : String
+  +marqueModele : String
+  +numeroSerie : String
+  +dateMiseEnService : String
+  +prixAchat : Number
+  +serviceNom : String
+  +criticite : Criticite
+  +statut : StatutEquipement
+  +dateCreation : String
+  --
+  +computeQuarterlySchedule() : PlanningTrimestriel
+}
+
+class PlanningTrimestriel <<Calculé>> {
+  +hasDate : Boolean
+  +trimestreActuel : Number
+  +prochaineEcheance : String
+  +statutEcheance : String
+}
+
+class DemandeIntervention {
+  +id : String
+  +equipementId : String
+  +equipementLabel : String
+  +demandeur : String
+  +priorite : PrioriteDemande
+  +descriptionPanne : String
+  +statut : StatutDemande
+  +creeParUid : String
+  +creeParRole : RoleUtilisateur
+  +dateCreation : String
+}
+
+class OrdreTravail {
+  +id : String
+  +numeroOT : String
+  +type : TypeOT
+  +statut : StatutOT
+  +equipementId : String
+  +equipementLabel : String
+  +titre : String
+  +technicien : String
+  +compteRendu : String
+  +coutMainOeuvre : Number
+  +dateCreation : String
+  +dateCloture : String
+  --
+  +computeOtCosts() : BilanFinancierOT
+  +buildReportText() : String
+}
+
+class TacheMaintenance <<Embedded>> {
+  +id : String
+  +libelle : String
+  +realisee : Boolean
+}
+
+class PieceDetachee <<Embedded>> {
+  +id : String
+  +designation : String
+  +quantite : Number
+  +coutUnitaire : Number
+}
+
+' Relations & cardinalités
+Utilisateur "0..1" -- "0..1" Technicien : inscrit comme >
+Utilisateur "1" --> "0..*" DemandeIntervention : déclare (SOIGNANT) >
+Equipement "1" <-- "0..*" DemandeIntervention : concerne >
+Equipement "1" <-- "0..*" OrdreTravail : fait l'objet de >
+Equipement "1" ..> "1" PlanningTrimestriel : calcule (+3 mois/trim.) >
+DemandeIntervention "0..1" ..> "0..1" OrdreTravail : génère (CURATIF) >
+OrdreTravail "1" *-- "0..*" TacheMaintenance : contient >
+OrdreTravail "1" *-- "0..*" PieceDetachee : impute >
+@enduml
